@@ -25,6 +25,9 @@ export interface Story {
   createdAt?: string;
 }
 
+/** A Guest's cards for the day; matches the API's `GUEST_CARDS`. */
+export const GUEST_DECK_SIZE = 6;
+
 /** Illustrative only (National, State, International). Each Summary stays within 60 words to fit the card. */
 export const STORIES: Story[] = [
   {

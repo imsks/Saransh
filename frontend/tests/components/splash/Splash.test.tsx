@@ -105,7 +105,7 @@ describe("Splash", () => {
       const { rerender } = render(<Splash />);
       advance(SPLASH_INTRO_MS + SPLASH_FADE_MS);
 
-      mockUsePathname.mockReturnValue("/stories");
+      mockUsePathname.mockReturnValue("/read");
       rerender(<Splash />);
       expect(screen.queryByTestId("splash")).toBeNull();
     });
@@ -222,7 +222,7 @@ describe("Splash", () => {
   describe("isSharedStoryPath", () => {
     it("matches only /s/{id}", () => {
       expect(isSharedStoryPath("/s/abc")).toBe(true);
-      expect(isSharedStoryPath("/stories")).toBe(false);
+      expect(isSharedStoryPath("/read")).toBe(false);
       expect(isSharedStoryPath("/")).toBe(false);
       expect(isSharedStoryPath(null)).toBe(false);
     });

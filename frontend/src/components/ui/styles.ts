@@ -35,7 +35,8 @@ export function cardClass({
  * turns red, so a screen never has two red actions; secondary is a plain outline.
  */
 export type ButtonVariant = "primary" | "action" | "secondary";
-export type ButtonSize = "regular" | "small";
+/** `compact` is the deck header's Sign in. */
+export type ButtonSize = "regular" | "small" | "compact";
 
 const fade = "enabled:hover:opacity-[0.92] enabled:active:opacity-[0.85]";
 const inkFill = "bg-ink text-paper disabled:bg-line-heavy disabled:text-muted";
@@ -48,8 +49,9 @@ const BUTTON_VARIANT: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_SIZE: Record<ButtonSize, string> = {
-  regular: "min-h-[52px] px-5",
-  small: "min-h-11 px-4",
+  regular: "min-h-[52px] px-5 text-[15px] font-semibold",
+  small: "min-h-11 px-4 text-[15px] font-semibold",
+  compact: "min-h-11 px-[18px] text-[14px] font-bold",
 };
 
 /** Colour, opacity and press scale ease together; pair it with a `motion-safe:active:scale-*` class. */
@@ -69,7 +71,7 @@ export function buttonClass({
 }: { variant?: ButtonVariant; size?: ButtonSize; fullWidth?: boolean } = {}): string {
   return cx(
     pressableClass,
-    "gap-2 rounded-xl font-sans text-[15px] font-semibold no-underline motion-safe:active:scale-[0.98]",
+    "gap-2 rounded-xl font-sans no-underline motion-safe:active:scale-[0.98]",
     BUTTON_SIZE[size],
     BUTTON_VARIANT[variant],
     fullWidth && "w-full",

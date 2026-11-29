@@ -11,6 +11,16 @@ afterEach(() => {
   jest.resetModules();
 });
 
+describe("redirects", () => {
+  it("permanently sends the old Stories list to the deck", async () => {
+    const { default: config } = await import("../next.config.mjs");
+
+    expect(await config.redirects()).toEqual([
+      { source: "/stories", destination: "/read", permanent: true },
+    ]);
+  });
+});
+
 describe("API rewrites", () => {
   it.each([
     [undefined, "http://127.0.0.1:8001/api/v1/:path*"],

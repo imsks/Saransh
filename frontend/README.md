@@ -1,7 +1,8 @@
 # Frontend
 
 Next.js 14 and React 18. The landing page renders static sample stories and
-`/stories` server-renders the latest published Stories from FastAPI.
+`/read` server-renders the Guest deck from FastAPI's `/feed/guest`; `/stories`
+redirects to it.
 
 Use `make up` from the repository root for the full local stack. For a host-only
 frontend, copy `.env.example` to `.env`, run `npm ci`, then `npm run dev`.
@@ -26,10 +27,10 @@ server syncs the User with FastAPI through [server-api.ts](src/lib/server-api.ts
 the only code that holds the internal key. The browser session carries the User's
 id, name, email, image and onboarding state, never a token or key.
 
-Sign-in returns to `/onboarding`, which shows only the questions FastAPI lists
+Sign-in returns to `/read`. `/onboarding` shows only the questions FastAPI lists
 in `missing_fields` (a name or state the shared User row lacks, and Saransh's
 topics once). The server action saves just those answers to FastAPI; [middleware.ts](src/middleware.ts) sends signed-in readers who have not
-completed setup to `/onboarding`, while guests can read `/stories` freely.
+completed setup to `/onboarding`, while guests can read `/read` freely.
 
 ## Analytics
 
@@ -40,7 +41,7 @@ loaded. Rebuild or redeploy after changing public environment values.
 demand (outside the first-load bundle) and sends events through the first-party
 `/ingest` proxy to PostHog Cloud US. Pageviews and clicks are captured
 automatically and session replay is off. The sign-in funnel is `$pageview /` →
-`sign_in_clicked` → `signed_in` → `onboarding_completed` → `$pageview /stories`.
+`sign_in_clicked` → `signed_in` → `onboarding_completed` → `$pageview /read`.
 On sign-in the anonymous ID is merged into the User's id, so one person is one ID.
 Never send names, emails or other personal data, and never use events to
 personalize stories.

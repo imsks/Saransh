@@ -1,6 +1,6 @@
 export const ROUTES = {
   home: "/",
-  stories: "/stories",
+  read: "/read",
   onboarding: "/onboarding",
   contribute: "/#contribute",
   privacy: "/privacy",

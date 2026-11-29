@@ -17,7 +17,7 @@ export default async function OnboardingPage() {
   const session = await getServerSession(authOptions);
   if (!session || session.expired || !session.user.id) redirect(ROUTES.home);
   const me = await backend<Me>("/me", { userId: session.user.id });
-  if (me.onboarded) redirect(ROUTES.stories);
+  if (me.onboarded) redirect(ROUTES.read);
 
   return (
     <PageShell className="mx-auto max-w-[496px] px-5 py-10">

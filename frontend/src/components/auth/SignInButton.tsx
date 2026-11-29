@@ -8,12 +8,15 @@ import { track } from "@/lib/analytics";
 import { ROUTES } from "@/lib/routes";
 
 interface SignInButtonProps {
-  location: "navbar" | "hero" | "bottom_cta";
+  location: "navbar" | "header" | "hero" | "bottom_cta";
   className: string;
   label?: string;
 }
 
-/** Busy until the browser leaves for Google. */
+/**
+ * Busy until the browser leaves for Google. Every sign-in returns to the deck;
+ * middleware sends a User who has not completed setup on to onboarding.
+ */
 export default function SignInButton({
   location,
   className,
@@ -29,7 +32,7 @@ export default function SignInButton({
       onClick={() => {
         setLoading(true);
         track("sign_in_clicked", { location });
-        void signIn("google", { callbackUrl: ROUTES.onboarding });
+        void signIn("google", { callbackUrl: ROUTES.read });
       }}
     >
       {label}

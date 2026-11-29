@@ -9,7 +9,7 @@ from itertools import groupby
 
 import pytest
 
-from app.composer import compose
+from app.composer import compose, guest_cards
 from app.onboarding import LIVE_TOPICS
 
 HOME = "Bihar"
@@ -261,3 +261,31 @@ def test_signature_takes_no_analytics_or_reading_behaviour():
         "topics",
         "read_today",
     ]
+
+
+def test_guest_gets_six_national_and_international_newest_first():
+    national = make("national", 5, age=0)
+    international = make("international", 5, age=2)
+
+    cards = guest_cards(make("state", 5) + international + national)
+
+    expected = sorted(
+        national + international, key=lambda s: (s.created_at, s.id), reverse=True
+    )
+    assert cards == expected[:6]
+
+
+def test_guest_exclude_removes_stories_and_places():
+    stories = make("national", 10)
+
+    cards = guest_cards(stories, exclude=[stories[0].id, stories[1].id])
+
+    assert cards == stories[2:6]
+
+
+def test_guest_cards_break_ties_by_id():
+    stories = [
+        FakeStory(uuid.UUID(int=n), "national", None, "civic", NOW) for n in (2, 3, 1)
+    ]
+
+    assert [s.id.int for s in guest_cards(stories)] == [3, 2, 1]

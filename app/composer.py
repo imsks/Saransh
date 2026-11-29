@@ -1,26 +1,29 @@
-"""The Feed Mix: which cards a reader gets next.
+"""The Feed Mix: which cards a Guest or a reader gets next.
 
 Pure rules, no database, HTTP or analytics. The caller passes only eligible
-Stories (published, tiered, from the last 24 hours, never shown to this reader);
-the same inputs always give the same cards.
+Stories (published, tiered, in a live Topic, from the last `ELIGIBLE_FOR`; for a
+reader, never shown to them); the same inputs always give the same cards.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import accumulate
 from typing import Protocol, TypeVar
 from uuid import UUID
 
 from app.onboarding import INDIAN_STATES
 
+ELIGIBLE_FOR = timedelta(hours=24)
 EDITION_SIZES = (15, 15, 10, 10)
+GUEST_CARDS = 6
 
 NATIONAL = "national"
 STATE = "state"
 INTERNATIONAL = "international"
 
+GUEST_TIERS = (NATIONAL, INTERNATIONAL)
 DAILY_TIER_TARGETS = {NATIONAL: 25, STATE: 15, INTERNATIONAL: 10}
 # Who takes a short Tier's places. State comes last, so a reader is never left
 # without cards while eligible Stories remain.
@@ -45,6 +48,17 @@ class FeedStory(ReadStory, Protocol):
 
 
 S = TypeVar("S", bound=FeedStory)
+
+
+def guest_cards(stories: Iterable[S], *, exclude: Collection[UUID] = ()) -> list[S]:
+    """A Guest's cards: National and International, newest first.
+
+    `exclude` holds the Stories this Guest has already been shown; each one uses
+    up one of the `GUEST_CARDS` places.
+    """
+    shown = set(exclude)
+    guest = (s for s in stories if s.tier in GUEST_TIERS and s.id not in shown)
+    return _newest_first(guest)[: max(0, GUEST_CARDS - len(shown))]
 
 
 def compose(
@@ -78,6 +92,11 @@ def compose(
     return _interleave(picks, read_tiers)
 
 
+def _newest_first(stories: Iterable[S]) -> list[S]:
+    """Ties are broken by id."""
+    return sorted(stories, key=lambda s: (s.created_at, s.id), reverse=True)
+
+
 def _slots_left(read_today: int) -> int:
     for edition_end in accumulate(EDITION_SIZES):
         if read_today < edition_end:
@@ -96,7 +115,7 @@ def _targets(reader_state: str | None) -> dict[str, int]:
 def _pools(stories: Iterable[S], reader_state: str | None) -> dict[str, list[S]]:
     """The Stories this reader can get, by Tier, newest first."""
     pools: dict[str, list[S]] = {tier: [] for tier in DAILY_TIER_TARGETS}
-    for story in sorted(stories, key=lambda s: (s.created_at, s.id), reverse=True):
+    for story in _newest_first(stories):
         if story.tier == STATE and (
             reader_state is None or story.state != reader_state
         ):

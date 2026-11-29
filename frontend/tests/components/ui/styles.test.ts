@@ -54,6 +54,14 @@ describe("buttonClass", () => {
     expect(small).not.toContain("min-h-[52px]");
   });
 
+  it("sets the compact header button at 44px with an 18px gutter, 14px / 700", () => {
+    const compact = buttonClass({ size: "compact" }).split(" ");
+    expect(compact).toEqual(
+      expect.arrayContaining(["min-h-11", "px-[18px]", "text-[14px]", "font-bold", "bg-ink"]),
+    );
+    expect(compact).not.toContain("text-[15px]");
+  });
+
   it("fills the primary with ink and fades it on hover and press, never red", () => {
     expect(primary).toEqual(
       expect.arrayContaining([
