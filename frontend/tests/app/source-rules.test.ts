@@ -21,6 +21,15 @@ describe("reduced motion", () => {
   });
 });
 
+describe("routes", () => {
+  it("links nothing to the removed /stories page", () => {
+    // The API's own /stories endpoints are unaffected; only page links count.
+    const link = /["'`]\/stories(?![\w-])|ROUTES\.stories/;
+    const offenders = sourceFiles(SRC).filter((path) => link.test(readFileSync(path, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe("app icons", () => {
   it("draws the mark in the fixed light-theme ink, paper and red", () => {
     const svg = readFileSync(join(SRC, "app/icon.svg"), "utf8");

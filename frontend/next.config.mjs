@@ -13,6 +13,9 @@ const nextConfig = {
     NEXT_PUBLIC_API_URL:
       process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1",
   },
+  async redirects() {
+    return [{ source: "/stories", destination: "/read", permanent: true }];
+  },
   async rewrites() {
     return [
       {

@@ -1,9 +1,11 @@
+from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.db.models import STATUS_PUBLISHED, Story
+from app.onboarding import LIVE_TOPICS
 from app.schemas.stories import StoryIn
 
 
@@ -29,6 +31,20 @@ def list_stories(
         query.order_by(Story.created_at.desc(), Story.id.desc())
         .offset(offset)
         .limit(limit)
+        .all()
+    )
+
+
+def list_feed_stories(db: Session, *, since: datetime) -> List[Story]:
+    """Stories a feed may serve: published, tiered, in a live Topic, ingested since."""
+    return (
+        db.query(Story)
+        .filter(
+            Story.status == STATUS_PUBLISHED,
+            Story.tier.isnot(None),
+            Story.category.in_(LIVE_TOPICS),
+            Story.created_at >= since,
+        )
         .all()
     )
 

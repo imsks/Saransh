@@ -29,7 +29,7 @@ describe("SignInButton", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
 
     expect(track).toHaveBeenCalledWith("sign_in_clicked", { location: "hero" });
-    expect(signIn).toHaveBeenCalledWith("google", { callbackUrl: "/onboarding" });
+    expect(signIn).toHaveBeenCalledWith("google", { callbackUrl: "/read" });
   });
 
   it("shows the loading state until the redirect and ignores a second tap", () => {

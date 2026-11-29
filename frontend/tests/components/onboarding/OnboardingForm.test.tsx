@@ -63,7 +63,7 @@ describe("OnboardingForm", () => {
     fireEvent.click(screen.getByLabelText("Civic"));
     fireEvent.click(screen.getByRole("button", { name: "Read today's edition" }));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/stories"));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/read"));
     expect(mockedSubmit).toHaveBeenCalledWith({
       topics: ["civic"],
       coming_soon_interests: [],
@@ -117,7 +117,7 @@ describe("OnboardingForm", () => {
     fireEvent.click(screen.getByLabelText(/Entertainment/));
     fireEvent.click(screen.getByRole("button", { name: "Read today's edition" }));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/stories"));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/read"));
     expect(mockedSubmit).toHaveBeenCalledWith({
       name: "Priya Sharma",
       state: "Bihar",
@@ -179,7 +179,7 @@ describe("OnboardingForm", () => {
     expect(mockedSubmit).toHaveBeenCalledTimes(1);
 
     finish({});
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/stories"));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/read"));
   });
 
   it("uses the red action button for Read today's edition", () => {
@@ -213,7 +213,7 @@ describe("OnboardingForm", () => {
     expect(submit).toHaveProperty("disabled", false);
     fireEvent.click(submit);
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/stories"));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/read"));
     expect(mockUpdate).toHaveBeenCalledWith({});
   });
 });

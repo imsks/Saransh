@@ -68,6 +68,6 @@ describe("OnboardingPage", () => {
 
     await expect(OnboardingPage()).rejects.toThrow("NEXT_REDIRECT");
 
-    expect(redirect).toHaveBeenCalledWith("/stories");
+    expect(redirect).toHaveBeenCalledWith("/read");
   });
 });

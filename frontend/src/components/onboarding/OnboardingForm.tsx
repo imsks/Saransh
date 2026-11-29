@@ -82,7 +82,7 @@ export default function OnboardingForm({
         setError("Your edition was saved, but your session could not be refreshed. Please try again.");
         return;
       }
-      router.replace(ROUTES.stories);
+      router.replace(ROUTES.read);
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {

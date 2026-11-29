@@ -222,6 +222,18 @@ describe("SwipeDeck strip", () => {
     expect(bar.style.width).toBe("50%");
   });
 
+  it("counts towards a fixed total when one is given", () => {
+    render(<SwipeDeck stories={stories.slice(0, 2)} title="Today" total={6} />);
+    const bar = document.querySelector("[data-progress]") as HTMLElement;
+
+    expect(screen.getByText("1 / 6")).toBeTruthy();
+    next();
+    settle();
+    expect(screen.getByText("2 / 6")).toBeTruthy();
+    expect(parseFloat(bar.style.width)).toBeCloseTo(100 / 3);
+    expect(screen.getByRole("button", { name: "Next story" }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("puts the swipe hint between the Back and Next circles", () => {
     renderDeck();
 

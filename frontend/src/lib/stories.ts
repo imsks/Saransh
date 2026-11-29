@@ -76,12 +76,11 @@ export function toStory(story: ApiStory): Story {
 }
 
 /** An unreachable API yields no stories rather than an error page. */
-export async function fetchStories(limit = 50): Promise<Story[]> {
+export async function fetchGuestStories(): Promise<Story[]> {
   try {
-    const response = await fetch(
-      `${getApiBaseUrl({ forServer: true })}/stories?status=published&limit=${limit}`,
-      { next: { revalidate: 60 } },
-    );
+    const response = await fetch(`${getApiBaseUrl({ forServer: true })}/feed/guest`, {
+      cache: "no-store",
+    });
     if (!response.ok) {
       logger.warn({ status: response.status }, "stories.fetch_failed");
       return [];

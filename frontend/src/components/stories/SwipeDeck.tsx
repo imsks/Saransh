@@ -51,8 +51,19 @@ function cardTransform(offset: number, dx: number): string {
   return raise(offset === 1 && dx < 0 ? p : 0);
 }
 
-/** `title` sits left of the counter: the page's h1, or a plain label in a preview. */
-export default function SwipeDeck({ stories, title }: { stories: Story[]; title: ReactNode }) {
+/**
+ * `title` sits left of the counter: the page's h1, or a plain label in a preview.
+ * `total` is what the counter and bar count towards when the deck has a fixed size.
+ */
+export default function SwipeDeck({
+  stories,
+  title,
+  total = stories.length,
+}: {
+  stories: Story[];
+  title: ReactNode;
+  total?: number;
+}) {
   const [index, setIndex] = useState(0);
   const [dx, setDx] = useState(0);
   /** 0 is a spring back; null is at rest. */
@@ -134,17 +145,17 @@ export default function SwipeDeck({ stories, title }: { stories: Story[]; title:
       className="flex h-full w-full flex-col pb-[22px] compact:pb-2.5"
     >
       <div className="mb-4 shrink-0 compact:mb-2.5">
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex items-baseline justify-between gap-3 px-0.5">
           {title}
           <span aria-live="polite" className="shrink-0 font-sans text-[13px] font-semibold text-muted">
-            {index + 1} / {stories.length}
+            {index + 1} / {total}
           </span>
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line-heavy">
           <div
             data-progress=""
             className="h-full rounded-full bg-red transition-[width] duration-[240ms] ease-out motion-reduce:transition-none"
-            style={{ width: `${((index + 1) / stories.length) * 100}%` }}
+            style={{ width: `${((index + 1) / total) * 100}%` }}
           />
         </div>
       </div>
@@ -195,7 +206,7 @@ export default function SwipeDeck({ stories, title }: { stories: Story[]; title:
         })}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-3">
+      <div className="flex shrink-0 items-center justify-between gap-3 px-2 pt-1 compact:pt-0">
         <button
           type="button"
           onClick={() => go(-1)}
@@ -205,7 +216,7 @@ export default function SwipeDeck({ stories, title }: { stories: Story[]; title:
         >
           <Chevron direction="back" />
         </button>
-        <span className="text-center font-sans text-[13px] text-muted">Swipe for the next story</span>
+        <span className="text-center font-sans text-[12.5px] font-medium text-muted">Swipe for the next story</span>
         <button
           type="button"
           onClick={() => go(1)}

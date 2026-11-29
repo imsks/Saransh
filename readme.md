@@ -1,7 +1,7 @@
 # Saransh
 
 An open-source news project for India. The deployed site is a landing page with
-static sample stories, Google sign-in, a public `/stories` list of ingested
+static sample stories, Google sign-in, a public `/read` deck of ingested
 stories and a privacy page.
 
 ## Current scope
@@ -9,15 +9,16 @@ stories and a privacy page.
 - FastAPI endpoints ingest, list and serve English stories, each with one citation link.
 - Google sign-in (next-auth) creates or reuses the User shared with Rajniti,
   then asks only what that shared row is missing (name, state, Saransh topics)
-  before landing on `/stories`.
+  before landing on `/read`.
 - Optional PostHog captures pageviews, clicks and the sign-in funnel under one
   ID per person (anonymous, then the User id). No session replay.
+- `/read` shows a Guest up to 6 National and International stories ingested in
+  the last 24 hours, one card per screen. `/stories` redirects there.
 - Docker runs the API, frontend and PostgreSQL locally. Deployment uses Cloud Run and Vercel.
 
-The reader app, sign-in, review pipeline and word-limit enforcement are not built.
+Editions, read state, the guest daily limit and the review pipeline are not built.
 The temporary [ingest routine prompt](docs/story-ingest-routine.md) publishes directly to
-the API without human review and may use publisher images. `/stories` renders the
-latest 50 of them, refreshed every minute.
+the API without human review and may use publisher images.
 
 ## Run locally
 

@@ -28,6 +28,7 @@ def test_api_router_exposes_only_current_routes():
         "/health",
         "/stories",
         "/stories/{story_id}",
+        "/feed/guest",
         "/users/sync",
         "/me",
         "/me/onboarding",

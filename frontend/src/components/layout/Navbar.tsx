@@ -23,7 +23,7 @@ export default function Navbar() {
         </Link>
 
         <div className="flex items-center gap-5 max-[400px]:gap-3.5">
-          <Link href={ROUTES.stories} className={navLinkClass}>
+          <Link href={ROUTES.read} className={navLinkClass}>
             Stories
           </Link>
           <Link href={ROUTES.contribute} className={wideOnlyLinkClass}>
