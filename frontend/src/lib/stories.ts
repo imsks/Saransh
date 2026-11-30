@@ -75,20 +75,23 @@ export function toStory(story: ApiStory): Story {
   };
 }
 
-/** An unreachable API yields no stories rather than an error page. */
-export async function fetchGuestStories(): Promise<Story[]> {
+/**
+ * `null` when the API fails or can't be reached, so the page shows the deck error
+ * rather than claiming there are no stories (F2 vs F3).
+ */
+export async function fetchGuestStories(): Promise<Story[] | null> {
   try {
     const response = await fetch(`${getApiBaseUrl({ forServer: true })}/feed/guest`, {
       cache: "no-store",
     });
     if (!response.ok) {
-      logger.warn({ status: response.status }, "stories.fetch_failed");
-      return [];
+      logger.error({ status: response.status }, "stories.fetch_failed");
+      return null;
     }
     const stories = (await response.json()) as ApiStory[];
     return stories.map(toStory);
   } catch (err) {
-    logger.warn({ err }, "stories.fetch_failed");
-    return [];
+    logger.error({ err }, "stories.fetch_failed");
+    return null;
   }
 }
