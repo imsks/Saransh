@@ -77,4 +77,22 @@ describe("GuestDeck", () => {
     const top = document.querySelector('[data-deck-card="0"]') as HTMLElement;
     expect(within(top).getByRole("heading", { name: "Story 1" })).toBeTruthy();
   });
+
+  it("does not capture pointers from end-card controls", () => {
+    instantMotion();
+    jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      { left: 0, right: 400, top: 0, bottom: 600, width: 400, height: 600 } as DOMRect,
+    );
+    render(<GuestDeck stories={[story(1)]} shownCount={0} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next story" }));
+    const card = document.querySelector('[data-deck-card="0"]') as HTMLElement;
+    const capture = jest.fn();
+    card.setPointerCapture = capture;
+    for (const name of ["Previous story", "Continue with Google"]) {
+      const button = screen.getByRole("button", { name });
+      fireEvent.pointerDown(button, { clientX: 200, pointerId: 1 });
+      fireEvent.pointerUp(button, { clientX: 200, pointerId: 1 });
+    }
+    expect(capture).not.toHaveBeenCalled();
+  });
 });

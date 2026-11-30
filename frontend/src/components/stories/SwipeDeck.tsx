@@ -127,7 +127,9 @@ export default function SwipeDeck({
     if (settling !== null || (e.pointerType === "mouse" && e.button !== 0)) return;
     const { left, right } = e.currentTarget.getBoundingClientRect();
     if (e.clientX - left < EDGE_PX || right - e.clientX < EDGE_PX) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (!(e.target instanceof Element && e.target.closest("a, button, input, select, textarea"))) {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
     drag.current = { id: e.pointerId, startX: e.clientX, moved: false };
   };
 
