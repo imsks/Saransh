@@ -74,17 +74,37 @@ describe("ReadPage", () => {
     expect(signIn).toHaveBeenCalledWith("google", { callbackUrl: "/read" });
   });
 
+  it("shows the empty state when the API has no Stories", async () => {
+    respondWith([]);
+    await renderPage();
+
+    expect(screen.getByText("No stories yet. Check back soon.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
+  });
+
   it.each([
-    ["has no Stories", () => respondWith([])],
+    ["returns 404", () => fetchMock.mockResolvedValueOnce({ ok: false, status: 404 } as Response)],
     ["fails", () => fetchMock.mockResolvedValueOnce({ ok: false, status: 503 } as Response)],
     ["is unreachable", () => fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"))],
-  ])("shows an empty state when the API %s", async (_, arrange) => {
+  ])("shows the deck error, not the empty state, when the API %s", async (_, arrange) => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
     jest.spyOn(console, "warn").mockImplementation(() => {});
     arrange();
     await renderPage();
 
-    expect(screen.getByText("No stories yet. Check back soon.")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Couldn't load stories");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText("No stories yet. Check back soon.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
+  });
+
+  it("deck error passes axe", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 404 } as Response);
+    const { container } = await renderPage();
+
+    expect((await axe(container)).violations).toEqual([]);
   });
 
   it("passes axe", async () => {

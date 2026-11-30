@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import SignInButton from "@/components/auth/SignInButton";
+import DeckError from "@/components/stories/DeckError";
 import SwipeDeck from "@/components/stories/SwipeDeck";
 import { buttonClass } from "@/components/ui";
 import { GUEST_DECK_SIZE } from "@/constants/stories";
@@ -39,7 +40,12 @@ export default async function ReadPage() {
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col px-4 pt-4 compact:pt-3">
-        {stories.length === 0 ? (
+        {stories === null ? (
+          <>
+            {title}
+            <DeckError />
+          </>
+        ) : stories.length === 0 ? (
           <>
             {title}
             <p className="mt-4 font-sans text-[14px] text-muted">No stories yet. Check back soon.</p>
