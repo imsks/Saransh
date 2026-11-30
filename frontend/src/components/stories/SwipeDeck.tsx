@@ -59,10 +59,18 @@ export default function SwipeDeck({
   stories,
   title,
   total = stories.length,
+  initialCount = 0,
+  endCard,
+  onStoryShown,
+  onEndShown,
 }: {
   stories: Story[];
   title: ReactNode;
   total?: number;
+  initialCount?: number;
+  endCard?: ReactNode;
+  onStoryShown?: (story: Story) => void;
+  onEndShown?: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const [dx, setDx] = useState(0);
@@ -71,8 +79,15 @@ export default function SwipeDeck({
   const drag = useRef<{ id: number; startX: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
 
-  const last = stories.length - 1;
+  const last = stories.length - (endCard ? 0 : 1);
+  const atEnd = !!endCard && index === stories.length;
+  const count = Math.min(total, initialCount + Math.min(index + 1, stories.length));
   const canMove = (move: Move) => (move === 1 ? index < last : index > 0);
+
+  useEffect(() => {
+    if (atEnd) onEndShown?.();
+    else if (stories[index]) onStoryShown?.(stories[index]);
+  }, [atEnd, index, onEndShown, onStoryShown, stories]);
 
   useEffect(() => {
     if (settling === null) return;
@@ -84,7 +99,7 @@ export default function SwipeDeck({
     return () => clearTimeout(timer);
   }, [settling]);
 
-  if (stories.length === 0) return null;
+  if (stories.length === 0 && !endCard) return null;
 
   const go = (move: Move) => {
     if (settling !== null || !canMove(move)) return;
@@ -142,20 +157,20 @@ export default function SwipeDeck({
     <section
       aria-roledescription="carousel"
       aria-label="Stories"
-      className="flex h-full w-full flex-col pb-[22px] compact:pb-2.5"
+      className={cx("flex h-full w-full flex-col pb-[22px]", !atEnd && "compact:pb-2.5")}
     >
       <div className="mb-4 shrink-0 compact:mb-2.5">
         <div className="flex items-baseline justify-between gap-3 px-0.5">
           {title}
           <span aria-live="polite" className="shrink-0 font-sans text-[13px] font-semibold text-muted">
-            {index + 1} / {total}
+            {count} / {total}
           </span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line-heavy">
           <div
             data-progress=""
             className="h-full rounded-full bg-red transition-[width] duration-[240ms] ease-out motion-reduce:transition-none"
-            style={{ width: `${((index + 1) / total) * 100}%` }}
+            style={{ width: `${total ? (count / total) * 100 : 0}%` }}
           />
         </div>
       </div>
@@ -164,7 +179,7 @@ export default function SwipeDeck({
           The card underneath scales from its centre, so it stays hidden behind the top card
           and the space below the card is a clean gap above the circles. */}
       <div className="relative -mx-4 min-h-0 flex-1 overflow-x-clip">
-        {stories.map((story, i) => {
+        {[...stories, ...(endCard ? [null] : [])].map((story, i) => {
           const offset = i - index;
           const isTop = offset === 0;
           const style: CSSProperties = {
@@ -176,14 +191,15 @@ export default function SwipeDeck({
           };
           return (
             <div
-              key={story.id ?? i}
+              key={story?.id ?? i}
               aria-hidden={!isTop || undefined}
               // React 18 has no `inert` prop type; it passes the attribute through.
               {...(!isTop && ({ inert: "" } as object))}
               data-deck-card={offset}
               style={style}
               className={cx(
-                "absolute inset-x-4 bottom-3.5 top-0 select-none compact:bottom-2.5",
+                "absolute inset-x-4 top-0 select-none",
+                story ? "bottom-3.5 compact:bottom-2.5" : atEnd ? "bottom-0" : "bottom-3.5 compact:bottom-2.5",
                 isTop ? "touch-pan-y" : "pointer-events-none",
               )}
               {...(isTop && {
@@ -200,13 +216,27 @@ export default function SwipeDeck({
                 },
               })}
             >
-              <StoryCard story={story} />
+              {story ? <StoryCard story={story} /> : (
+                <>
+                  {endCard}
+                  {index > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => go(-1)}
+                      aria-label="Previous story"
+                      className={cx(circleButtonClass("back"), "absolute left-4 top-4 size-11")}
+                    >
+                      <Chevron direction="back" />
+                    </button>
+                  )}
+                </>
+              )}
             </div>
           );
         })}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-3 px-2 pt-1 compact:pt-0">
+      {!atEnd && <div className="flex shrink-0 items-center justify-between gap-3 px-2 pt-1 compact:pt-0">
         <button
           type="button"
           onClick={() => go(-1)}
@@ -226,7 +256,7 @@ export default function SwipeDeck({
         >
           <Chevron direction="next" />
         </button>
-      </div>
+      </div>}
     </section>
   );
 }

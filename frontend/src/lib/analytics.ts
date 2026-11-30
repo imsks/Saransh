@@ -1,6 +1,6 @@
 import type { PostHog } from "posthog-js";
 
-type FunnelEvent = "sign_in_clicked" | "signed_in" | "onboarding_completed";
+type FunnelEvent = "sign_in_clicked" | "signed_in" | "onboarding_completed" | "guest_card_viewed" | "guest_end_shown";
 
 // Imported on demand so the ~100 kB SDK stays out of every page's first load.
 const loadPosthog = () => import("posthog-js").then((module) => module.default);

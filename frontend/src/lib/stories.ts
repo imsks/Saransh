@@ -64,6 +64,7 @@ export function isOfficialSource(
 export function toStory(story: ApiStory): Story {
   return {
     id: story.id,
+    tier: story.tier,
     topic: topicFor(story.category),
     imageUrl: story.image_url || undefined,
     headline: story.title_en,
@@ -76,9 +77,10 @@ export function toStory(story: ApiStory): Story {
 }
 
 /** An unreachable API yields no stories rather than an error page. */
-export async function fetchGuestStories(): Promise<Story[]> {
+export async function fetchGuestStories(exclude: string[] = []): Promise<Story[]> {
   try {
-    const response = await fetch(`${getApiBaseUrl({ forServer: true })}/feed/guest`, {
+    const query = exclude.length ? `?${new URLSearchParams({ exclude: exclude.join(",") })}` : "";
+    const response = await fetch(`${getApiBaseUrl({ forServer: true })}/feed/guest${query}`, {
       cache: "no-store",
     });
     if (!response.ok) {
