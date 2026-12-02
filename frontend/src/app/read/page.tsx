@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 
 import SignInButton from "@/components/auth/SignInButton";
+import DeckError from "@/components/stories/DeckError";
 import GuestDeck from "@/components/stories/GuestDeck";
 import { buttonClass } from "@/components/ui";
 import { GUEST_DECK_SIZE } from "@/constants/stories";
@@ -15,6 +16,10 @@ export const metadata: Metadata = {
 
 /** Rendered per request: the feed covers the last 24 hours. */
 export const dynamic = "force-dynamic";
+
+const title = (
+  <h1 className="font-sans text-[13px] font-semibold text-muted">Today&apos;s edition</h1>
+);
 
 /**
  * One phone-width screen with no site navbar or footer; below 704px tall the page
@@ -38,7 +43,14 @@ export default async function ReadPage() {
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col px-4 pt-4 compact:pt-3">
-        <GuestDeck stories={stories} shownCount={shown.length} />
+        {stories === null ? (
+          <>
+            {title}
+            <DeckError />
+          </>
+        ) : (
+          <GuestDeck stories={stories} shownCount={shown.length} />
+        )}
       </main>
     </div>
   );
