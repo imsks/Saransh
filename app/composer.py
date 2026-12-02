@@ -17,6 +17,7 @@ from app.onboarding import INDIAN_STATES
 
 ELIGIBLE_FOR = timedelta(hours=24)
 EDITION_SIZES = (15, 15, 10, 10)
+DAILY_CARDS = sum(EDITION_SIZES)
 GUEST_CARDS = 6
 
 NATIONAL = "national"
