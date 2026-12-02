@@ -54,6 +54,8 @@ function cardTransform(offset: number, dx: number): string {
 /**
  * `title` sits left of the counter: the page's h1, or a plain label in a preview.
  * `total` is what the counter and bar count towards when the deck has a fixed size.
+ * `onPastEnd` makes Next on the last card ask for more; once `stories` grows (or an
+ * `endCard` arrives) the deck moves on.
  */
 export default function SwipeDeck({
   stories,
@@ -63,6 +65,7 @@ export default function SwipeDeck({
   endCard,
   onStoryShown,
   onEndShown,
+  onPastEnd,
 }: {
   stories: Story[];
   title: ReactNode;
@@ -71,6 +74,7 @@ export default function SwipeDeck({
   endCard?: ReactNode;
   onStoryShown?: (story: Story) => void;
   onEndShown?: () => void;
+  onPastEnd?: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const [dx, setDx] = useState(0);
@@ -78,11 +82,35 @@ export default function SwipeDeck({
   const [settling, setSettling] = useState<Move | 0 | null>(null);
   const drag = useRef<{ id: number; startX: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
+  /** The reader moved past the last card and is waiting for what comes after it. */
+  const waiting = useRef(false);
 
   const last = stories.length - (endCard ? 0 : 1);
   const atEnd = !!endCard && index === stories.length;
   const count = Math.min(total, initialCount + Math.min(index + 1, stories.length));
   const canMove = (move: Move) => (move === 1 ? index < last : index > 0);
+  const asksForMore = (move: Move) => move === 1 && index === last && !!onPastEnd;
+
+  const go = (move: Move) => {
+    if (settling !== null) return;
+    waiting.current = asksForMore(move);
+    if (waiting.current) onPastEnd?.();
+    if (!canMove(move)) return;
+    if (prefersReducedMotion()) {
+      setIndex(index + move);
+      return;
+    }
+    setDx(move === 1 ? FLY_PX : -PARK_PX);
+    setSettling(move);
+  };
+
+  useEffect(() => {
+    if (!waiting.current || settling !== null || index >= last) return;
+    waiting.current = false;
+    go(1);
+    // Only the arrival of what was asked for moves the deck; `go` is new each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last, settling]);
 
   useEffect(() => {
     if (atEnd) onEndShown?.();
@@ -101,16 +129,6 @@ export default function SwipeDeck({
 
   if (stories.length === 0 && !endCard) return null;
 
-  const go = (move: Move) => {
-    if (settling !== null || !canMove(move)) return;
-    if (prefersReducedMotion()) {
-      setIndex(index + move);
-      return;
-    }
-    setDx(move === 1 ? FLY_PX : -PARK_PX);
-    setSettling(move);
-  };
-
   const springBack = () => {
     if (dx === 0) return;
     setDx(0);
@@ -119,8 +137,13 @@ export default function SwipeDeck({
 
   const release = (distance: number) => {
     const move: Move = distance < 0 ? 1 : -1;
-    if (Math.abs(distance) >= SWIPE_PX && canMove(move)) go(move);
-    else springBack();
+    const far = Math.abs(distance) >= SWIPE_PX;
+    if (far && canMove(move)) go(move);
+    else {
+      // Ask before springing back: `go` ignores calls while a card is settling.
+      if (far && asksForMore(move)) go(move);
+      springBack();
+    }
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -139,7 +162,8 @@ export default function SwipeDeck({
     const distance = e.clientX - d.startX;
     if (Math.abs(distance) > 4) d.moved = true;
     if (prefersReducedMotion()) return;
-    setDx(canMove(distance < 0 ? 1 : -1) ? distance : 0);
+    const move: Move = distance < 0 ? 1 : -1;
+    setDx(canMove(move) || asksForMore(move) ? distance : 0);
   };
 
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
@@ -252,7 +276,7 @@ export default function SwipeDeck({
         <button
           type="button"
           onClick={() => go(1)}
-          disabled={index === last}
+          disabled={!canMove(1) && !asksForMore(1)}
           aria-label="Next story"
           className={circleButtonClass("next")}
         >
