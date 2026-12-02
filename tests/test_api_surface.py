@@ -1,4 +1,4 @@
-"""API router surface — stories and the signed-in User only."""
+"""API router surface — stories, feeds and the signed-in User only."""
 
 from app.api import router
 
@@ -32,4 +32,6 @@ def test_api_router_exposes_only_current_routes():
         "/users/sync",
         "/me",
         "/me/onboarding",
+        "/me/deck",
+        "/me/read",
     }
