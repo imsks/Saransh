@@ -6,11 +6,13 @@ import { signIn } from "next-auth/react";
 import ReadPage, { dynamic } from "@/app/read/page";
 
 jest.mock("next-auth/react", () => ({ signIn: jest.fn() }));
+jest.mock("@/lib/reader", () => ({ getReader: async () => reader }));
 jest.mock("@/lib/analytics", () => ({ track: jest.fn() }));
 jest.mock("next/headers", () => ({ cookies: () => ({ get: () => cookieValue ? { value: cookieValue } : undefined }) }));
 
 const fetchMock = jest.fn() as jest.MockedFunction<typeof fetch>;
 let cookieValue: string | undefined;
+let reader: { id: string; name: string } | null = null;
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const cookie = (ids: string[]) => encodeURIComponent(JSON.stringify({
   day: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10),
@@ -42,6 +44,7 @@ afterEach(() => {
   cleanup();
   fetchMock.mockReset();
   cookieValue = undefined;
+  reader = null;
   document.cookie = "saransh_guest=; Path=/; Max-Age=0";
   jest.restoreAllMocks();
 });
@@ -147,6 +150,80 @@ describe("ReadPage", () => {
   it("passes axe on the guest end page", async () => {
     respondWith([]);
     const { container } = await renderPage();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+});
+
+describe("ReadPage for a signed-in reader", () => {
+  const deck = (overrides: object = {}) => ({
+    state: "reading",
+    edition: 1,
+    position: 7,
+    edition_size: 15,
+    read_today: 6,
+    cards: [story(id(7), "Seventh story")],
+    ...overrides,
+  });
+
+  /** The page asks for the deck and the User together. */
+  function respond(deckResponse: object | null, me: object | null = { name: "Asha Rao" }) {
+    fetchMock.mockImplementation(async (url) => {
+      const body = String(url).endsWith("/me/deck") ? deckResponse : me;
+      const ok = body !== null;
+      return { ok, status: ok ? 200 : 503, json: async () => body ?? {} } as Response;
+    });
+  }
+
+  beforeEach(() => {
+    reader = { id: "google-1", name: "Google Name" };
+  });
+
+  it("shows the avatar and the position in the Edition, with no Sign in", async () => {
+    respond(deck());
+    await renderPage();
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Today's edition");
+    expect(screen.getByText("7 / 15")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Seventh story" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Asha Rao" }).textContent).toBe("A");
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    const calls = fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/v1/"));
+    expect(calls).toHaveLength(2);
+    for (const [url, init] of calls) {
+      expect(String(url)).not.toContain("/feed/guest");
+      expect(init?.headers).toMatchObject({ "X-User-Id": "google-1" });
+    }
+  });
+
+  it("falls back to the Google name when the User can't be read", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    respond(deck(), null);
+    await renderPage();
+
+    expect(screen.getByRole("img", { name: "Google Name" }).textContent).toBe("G");
+  });
+
+  it("shows that the reader is caught up", async () => {
+    respond(deck({ state: "caught_up", cards: [] }));
+    await renderPage();
+
+    expect(screen.getByRole("heading", { name: "You're all caught up" })).toBeTruthy();
+    expect(screen.getByText("6 / 15")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
+  });
+
+  it("shows the deck error when the deck can't be loaded", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    respond(null);
+    await renderPage();
+
+    expect(screen.getByRole("alert").textContent).toContain("Couldn't load stories");
+  });
+
+  it("passes axe", async () => {
+    respond(deck());
+    const { container } = await renderPage();
+
     expect((await axe(container)).violations).toEqual([]);
   });
 });
