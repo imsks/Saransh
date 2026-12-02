@@ -2,32 +2,17 @@
 
 import { useCallback, useRef, useState } from "react";
 
-import { Icon } from "@/components/ui";
 import type { Story } from "@/constants/stories";
 import { DECK_API, MAX_READ_BATCH, toDeck, type ApiDeck, type ReaderDeckState } from "@/lib/deck";
 
 import DeckTitle from "./DeckTitle";
-import EndCard from "./EndCard";
+import { readerEndCard } from "./ReaderEndCards";
 import SwipeDeck from "./SwipeDeck";
 
-const caughtUpCard = (
-  <EndCard
-    icon={
-      <span className="flex size-[52px] items-center justify-center rounded-full bg-ink text-paper">
-        <Icon size={26} strokeWidth={2.4}>
-          <path d="M20 6 9 17l-5-5" />
-        </Icon>
-      </span>
-    }
-    headline="You're all caught up"
-    body="No more stories right now. New ones arrive through the day."
-  />
-);
-
 /**
- * What the deck holds after a reload: the same Edition grows, so Back still reaches
- * its earlier cards; a new Edition replaces it. `null` when the reload brought
- * nothing new, which happens while shown cards are still unrecorded.
+ * What the deck holds after a reload: the same Edition grows (or ends), so Back
+ * still reaches its earlier cards; a new Edition replaces it. `null` when the
+ * reload brought nothing new, which happens while shown cards are still unrecorded.
  */
 function merge(
   held: ReaderDeckState,
@@ -35,9 +20,9 @@ function merge(
   seen: ReadonlySet<string>,
 ): ReaderDeckState | null {
   const stories = next.stories.filter((story) => !seen.has(story.id!));
-  if (!next.caughtUp && stories.length === 0) return null;
+  if (next.status === "reading" && stories.length === 0) return null;
   if (next.edition === held.edition) {
-    return { ...held, caughtUp: next.caughtUp, stories: [...held.stories, ...stories] };
+    return { ...next, position: held.position, stories: [...held.stories, ...stories] };
   }
   return { ...next, stories };
 }
@@ -45,6 +30,8 @@ function merge(
 /** A signed-in reader's current Edition. */
 export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
   const [deck, setDeck] = useState(initial);
+  /** Bumped when a wait ends, so the next Edition or day starts afresh. */
+  const [opening, setOpening] = useState(0);
   const seen = useRef(new Set<string>());
   const unsent = useRef(new Set<string>());
   const sending = useRef(Promise.resolve());
@@ -99,17 +86,32 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
     }
   };
 
+  /** When a countdown ends; a server still saying "wait" leaves the deck as it is. */
+  const { status, edition } = deck;
+  const reopen = useCallback(async () => {
+    try {
+      const response = await fetch(DECK_API.deck, { cache: "no-store" });
+      if (!response.ok) return;
+      const next = toDeck((await response.json()) as ApiDeck);
+      if (next.status === status && next.edition === edition) return;
+      setOpening((n) => n + 1);
+      setDeck(next);
+    } catch {
+      // Offline: the countdown asks again.
+    }
+  }, [status, edition]);
+
   return (
     <SwipeDeck
       // A new Edition starts at its first card, with nothing behind it.
-      key={deck.edition}
+      key={`${opening}:${deck.edition}`}
       stories={deck.stories}
       title={<DeckTitle />}
       total={deck.editionSize}
       initialCount={deck.position - 1}
-      endCard={deck.caughtUp ? caughtUpCard : undefined}
+      endCard={readerEndCard(deck, reopen)}
       onStoryShown={onStoryShown}
-      onPastEnd={deck.caughtUp ? undefined : loadMore}
+      onPastEnd={deck.status === "reading" ? loadMore : undefined}
     />
   );
 }

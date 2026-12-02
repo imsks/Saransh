@@ -218,4 +218,127 @@ describe("ReaderDeck", () => {
 
     expect((await axe(container)).violations).toEqual([]);
   });
+
+  it("shows how far the caught up Edition got", async () => {
+    await open(deck([], { position: 4, read_today: 3 }));
+
+    expect(screen.getByText("Edition 1 so far")).toBeTruthy();
+    expect(screen.getByText("3 of 15")).toBeTruthy();
+    expect(screen.getByText("Today: 3 of 50 stories")).toBeTruthy();
+    expect(screen.queryByText(/edition in/)).toBeNull();
+  });
+
+  describe("waits", () => {
+    const NOW = Date.parse("2026-12-02T06:30:00Z");
+    const later = (ms: number) => new Date(NOW + ms).toISOString();
+    const editionDone = (overrides: Partial<ApiDeck> = {}) =>
+      deck([], {
+        state: "edition_done",
+        position: 16,
+        read_today: 15,
+        next_opens_at: later(4 * 3600_000 - 1000),
+        ...overrides,
+      });
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: NOW });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const tick = (ms: number) =>
+      act(async () => {
+        await jest.advanceTimersByTimeAsync(ms);
+      });
+
+    it("counts down to the next Edition, with no way forward", async () => {
+      render(<ReaderDeck initial={toDeck(editionDone())} />);
+      await tick(0);
+
+      expect(screen.getByRole("heading", { name: "You're done for now" })).toBeTruthy();
+      expect(screen.getByText("Next edition in")).toBeTruthy();
+      expect(screen.getByText("3:59:59")).toBeTruthy();
+      expect(screen.getByText("15 / 15")).toBeTruthy();
+      expect(screen.getByText("Today: 15 of 50 stories")).toBeTruthy();
+      const fills = Array.from(document.querySelectorAll("[data-fill]")).map((el) =>
+        el.getAttribute("data-fill"),
+      );
+      expect(fills).toEqual(["1", "0", "0", "0"]);
+      expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Previous story" })).toBeNull();
+
+      await tick(2000);
+      expect(screen.getByText("3:59:57")).toBeTruthy();
+    });
+
+    it("ends a full Edition on its wait, from which Back works", async () => {
+      reloads = [editionDone()];
+      render(<ReaderDeck initial={toDeck(deck([15], { position: 15, read_today: 14 }))} />);
+      await tick(0);
+
+      fireEvent.click(button("Next story"));
+      await tick(0);
+
+      expect(screen.getByRole("heading", { name: "You're done for now" })).toBeTruthy();
+      expect(screen.getByText("15 / 15")).toBeTruthy();
+      fireEvent.click(button("Previous story"));
+      await tick(0);
+      expect(top()).toBe("Story 15");
+    });
+
+    it("opens the next Edition when the countdown ends", async () => {
+      reloads = [editionDone(), deck([16], { edition: 2 })];
+      render(<ReaderDeck initial={toDeck(editionDone({ next_opens_at: later(2000) }))} />);
+      await tick(0);
+      expect(reloadCount()).toBe(0);
+
+      await tick(2000);
+      // The server still says wait (its clock is behind): nothing changes yet.
+      expect(screen.getByRole("heading", { name: "You're done for now" })).toBeTruthy();
+      expect(screen.getByText("0:00:00")).toBeTruthy();
+
+      await tick(15_000);
+      expect(reloadCount()).toBe(2);
+      expect(top()).toBe("Story 16");
+      expect(screen.getByText("1 / 15")).toBeTruthy();
+      expect(button("Previous story").disabled).toBe(true);
+    });
+
+    it("ends the day after 50, counting down to midnight IST", async () => {
+      render(
+        <ReaderDeck
+          initial={toDeck(
+            deck([], {
+              state: "day_done",
+              edition: 4,
+              position: 11,
+              edition_size: 10,
+              read_today: 50,
+              resets_at: "2026-12-02T18:30:00Z",
+            }),
+          )}
+        />,
+      );
+      await tick(0);
+
+      expect(screen.getByRole("heading", { name: "That's all for today" })).toBeTruthy();
+      expect(screen.getByText("You've read all four editions.")).toBeTruthy();
+      expect(screen.getByText("New stories in")).toBeTruthy();
+      expect(screen.getByText("12:00:00")).toBeTruthy();
+      expect(screen.getByText("10 / 10")).toBeTruthy();
+      expect(screen.getByText("Today: 50 of 50 stories")).toBeTruthy();
+      const fills = Array.from(document.querySelectorAll("[data-fill]")).map((el) =>
+        el.getAttribute("data-fill"),
+      );
+      expect(fills).toEqual(["1", "1", "1", "1"]);
+    });
+
+    it("passes axe on the wait", async () => {
+      jest.useRealTimers();
+      const { container } = render(<ReaderDeck initial={toDeck(editionDone())} />);
+
+      expect((await axe(container)).violations).toEqual([]);
+    });
+  });
 });

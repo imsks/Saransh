@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
-from app.clock import ist_day
-from app.composer import ELIGIBLE_FOR, compose, edition_progress
+from app.clock import edition_clock, ist_day
+from app.composer import ELIGIBLE_FOR, compose
 from app.db.database import get_db
 from app.db.models import User
 from app.db.repositories import read_events as read_repo
@@ -22,25 +22,34 @@ router = APIRouter(tags=["Deck"])
 
 @router.get("/me/deck", response_model=DeckOut)
 def read_deck(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """The rest of the reader's current Edition, or `caught_up` when nothing
-    eligible is left.
+    """The rest of the reader's current Edition; `caught_up` when nothing eligible
+    is left, `edition_done` while the next Edition waits, `day_done` after 50.
     """
     now = datetime.now(timezone.utc)
-    read_today = read_repo.list_read_stories(db, user.id, day=ist_day(now))
-    cards = compose(
-        stories_repo.list_feed_stories(db, since=now - ELIGIBLE_FOR, unread_by=user.id),
-        state=user.state,
-        topics=user.saransh_topics or [],
-        read_today=read_today,
+    day = ist_day(now)
+    read_today = read_repo.list_read_stories(db, user.id, day=day)
+    clock = edition_clock(
+        len(read_today), read_repo.last_shown_at(db, user.id, day=day), now
     )
-    edition, size, read_in_edition = edition_progress(len(read_today))
+    cards: list = []
+    if clock.state == "reading":
+        cards = compose(
+            stories_repo.list_feed_stories(
+                db, since=now - ELIGIBLE_FOR, unread_by=user.id
+            ),
+            state=user.state,
+            topics=user.saransh_topics or [],
+            read_today=read_today,
+        )
     return DeckOut(
-        state="reading" if cards else "caught_up",
-        edition=edition,
-        position=read_in_edition + 1,
-        edition_size=size,
+        state="caught_up" if clock.state == "reading" and not cards else clock.state,
+        edition=clock.edition,
+        position=clock.read_in_edition + 1,
+        edition_size=clock.size,
         read_today=len(read_today),
         cards=cards,
+        next_opens_at=clock.opens_at if clock.state == "edition_done" else None,
+        resets_at=clock.opens_at if clock.state == "day_done" else None,
     )
 
 

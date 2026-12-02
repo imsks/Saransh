@@ -1,8 +1,9 @@
 from collections.abc import Sequence
-from datetime import date, datetime, timedelta
-from typing import List
+from datetime import date, datetime, timedelta, timezone
+from typing import List, Optional
 from uuid import UUID
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.composer import DAILY_CARDS, edition_progress
@@ -26,6 +27,18 @@ def count_read(db: Session, user_id: str, *, day: date) -> int:
         .filter(ReadEvent.user_id == user_id, ReadEvent.ist_day == day)
         .count()
     )
+
+
+def last_shown_at(db: Session, user_id: str, *, day: date) -> Optional[datetime]:
+    shown_at = (
+        db.query(func.max(ReadEvent.shown_at))
+        .filter(ReadEvent.user_id == user_id, ReadEvent.ist_day == day)
+        .scalar()
+    )
+    # SQLite hands back naive datetimes; stored values are UTC.
+    if shown_at is not None and shown_at.tzinfo is None:
+        shown_at = shown_at.replace(tzinfo=timezone.utc)
+    return shown_at
 
 
 def record_read(

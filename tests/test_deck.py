@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app.clock import ist_day
+from app.clock import EDITION_WAIT, IST, edition_clock, ist_day, next_midnight
 from app.composer import edition_progress
 from app.db.models import ReadEvent, Story, User
 
@@ -127,14 +127,31 @@ def test_resumes_at_the_next_unread_card_and_never_shows_one_twice(client, reade
     assert card_ids(body) == stories[6:15]
 
 
-def test_the_next_edition_follows_straight_on(client, reader, add):
+def test_a_full_edition_waits_four_hours_then_the_next_opens(
+    client, db_session, reader, add
+):
     stories = [add(age=timedelta(minutes=m)) for m in range(1, 21)]
     me = reader()
     record(client, me, *stories[:15])
+    last = max(e.shown_at for e in db_session.query(ReadEvent)).replace(
+        tzinfo=timezone.utc
+    )
 
     body = deck(client, me)
 
-    assert (body["edition"], body["position"], body["edition_size"]) == (2, 1, 15)
+    assert (body["state"], body["cards"]) == ("edition_done", [])
+    assert (body["edition"], body["position"], body["edition_size"]) == (1, 16, 15)
+    assert datetime.fromisoformat(body["next_opens_at"]) == min(
+        last + EDITION_WAIT, next_midnight(last)
+    )
+    assert body["resets_at"] is None
+
+    for event in db_session.query(ReadEvent):
+        event.shown_at -= EDITION_WAIT
+    db_session.commit()
+    body = deck(client, me)
+
+    assert (body["state"], body["edition"], body["position"]) == ("reading", 2, 1)
     assert card_ids(body) == stories[15:]
 
 
@@ -157,8 +174,11 @@ def test_nothing_after_the_days_50(client, reader, add):
 
     body = deck(client, me)
 
-    assert body["state"] == "caught_up"
+    assert body["state"] == "day_done"
     assert (body["edition"], body["position"], body["edition_size"]) == (4, 11, 10)
+    resets_at = datetime.fromisoformat(body["resets_at"])
+    assert resets_at == next_midnight(datetime.now(timezone.utc))
+    assert body["next_opens_at"] is None
 
 
 def test_reads_stop_at_the_days_50(client, db_session, reader, add):
@@ -296,6 +316,65 @@ def test_read_rejects_a_bad_batch(client, reader, story_ids):
 )
 def test_edition_progress(read, progress):
     assert edition_progress(read) == progress
+
+
+NOON = datetime(2026, 12, 2, 12, 0, tzinfo=IST)
+MIDNIGHT = datetime(2026, 12, 3, 0, 0, tzinfo=IST)
+
+
+@pytest.mark.parametrize("read, edition", [(15, 1), (30, 2), (40, 3)])
+def test_clock_next_edition_opens_exactly_four_hours_after_the_last_card(read, edition):
+    last = NOON - timedelta(hours=1)
+
+    waiting = edition_clock(read, last, NOON)
+    assert (waiting.state, waiting.edition, waiting.opens_at) == (
+        "edition_done",
+        edition,
+        last + EDITION_WAIT,
+    )
+    assert waiting.read_in_edition == waiting.size
+
+    just_before = edition_clock(read, last, last + EDITION_WAIT - timedelta(seconds=1))
+    assert just_before.state == "edition_done"
+    opened = edition_clock(read, last, last + EDITION_WAIT)
+    assert (opened.state, opened.edition, opened.read_in_edition) == (
+        "reading",
+        edition + 1,
+        0,
+    )
+
+
+def test_clock_mid_edition_starts_no_wait():
+    clock = edition_clock(6, NOON - timedelta(minutes=1), NOON)
+
+    assert (clock.state, clock.edition, clock.read_in_edition) == ("reading", 1, 6)
+    assert clock.opens_at is None
+
+
+def test_clock_wait_never_runs_past_midnight_ist():
+    last = MIDNIGHT - timedelta(hours=1)
+
+    clock = edition_clock(15, last, last + timedelta(minutes=5))
+
+    assert (clock.state, clock.opens_at) == ("edition_done", MIDNIGHT)
+
+
+def test_clock_a_reader_starting_at_23_50_ist_starts_fresh_at_midnight():
+    before = MIDNIGHT - timedelta(minutes=10)
+    assert ist_day(before) != ist_day(MIDNIGHT)
+
+    # After midnight the day's count is 0 again: the first Edition, no wait.
+    clock = edition_clock(0, None, MIDNIGHT + timedelta(minutes=1))
+
+    assert (clock.state, clock.edition, clock.read_in_edition) == ("reading", 1, 0)
+
+
+def test_clock_day_done_after_50_counts_down_to_midnight_ist():
+    clock = edition_clock(50, NOON - timedelta(minutes=1), NOON)
+
+    assert (clock.state, clock.edition, clock.size) == ("day_done", 4, 10)
+    assert clock.opens_at == MIDNIGHT
+    assert next_midnight(MIDNIGHT) == MIDNIGHT + timedelta(days=1)
 
 
 def test_the_day_turns_over_at_midnight_ist():
