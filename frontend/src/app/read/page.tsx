@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 
 import SignInButton from "@/components/auth/SignInButton";
 import DeckError from "@/components/stories/DeckError";
-import SwipeDeck from "@/components/stories/SwipeDeck";
+import GuestDeck from "@/components/stories/GuestDeck";
 import { buttonClass } from "@/components/ui";
 import { GUEST_DECK_SIZE } from "@/constants/stories";
+import { GUEST_COOKIE, readGuestCookie } from "@/lib/guest";
 import { fetchGuestStories } from "@/lib/stories";
 
 export const metadata: Metadata = {
@@ -24,7 +26,8 @@ const title = (
  * scrolls instead of the card shrinking.
  */
 export default async function ReadPage() {
-  const stories = await fetchGuestStories();
+  const shown = readGuestCookie(cookies().get(GUEST_COOKIE)?.value);
+  const stories = shown.length >= GUEST_DECK_SIZE ? [] : await fetchGuestStories(shown);
 
   return (
     <div className="mx-auto flex h-dvh min-h-[704px] w-full max-w-[430px] flex-col bg-paper">
@@ -45,13 +48,8 @@ export default async function ReadPage() {
             {title}
             <DeckError />
           </>
-        ) : stories.length === 0 ? (
-          <>
-            {title}
-            <p className="mt-4 font-sans text-[14px] text-muted">No stories yet. Check back soon.</p>
-          </>
         ) : (
-          <SwipeDeck stories={stories} title={title} total={GUEST_DECK_SIZE} />
+          <GuestDeck stories={stories} shownCount={shown.length} />
         )}
       </main>
     </div>

@@ -13,6 +13,7 @@ export type Topic = (typeof TOPICS)[number];
 export interface Story {
   /** Absent on the landing page's illustrative cards. */
   id?: string;
+  tier?: "national" | "state" | "international" | null;
   topic: Topic;
   imageUrl?: string;
   headline: string;

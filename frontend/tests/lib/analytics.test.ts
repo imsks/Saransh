@@ -63,4 +63,20 @@ describe("analytics", () => {
 
     expect(reset).toHaveBeenCalledTimes(1);
   });
+
+  it("initializes before capturing an event fired during startup", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "test-key";
+    const init = jest.spyOn(posthog, "init").mockImplementation(() => {
+      posthog.__loaded = true;
+      return posthog;
+    });
+    try {
+      track("guest_end_shown", { cards_seen: 6, reason: "limit" });
+      await flush();
+      expect(init).toHaveBeenCalledTimes(1);
+      expect(capture).toHaveBeenCalledWith("guest_end_shown", { cards_seen: 6, reason: "limit" });
+    } finally {
+      delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
+    }
+  });
 });

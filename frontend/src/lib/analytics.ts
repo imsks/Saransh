@@ -1,14 +1,15 @@
 import type { PostHog } from "posthog-js";
 
-type FunnelEvent = "sign_in_clicked" | "signed_in" | "onboarding_completed";
+type FunnelEvent = "sign_in_clicked" | "signed_in" | "onboarding_completed" | "guest_card_viewed" | "guest_end_shown";
 
 // Imported on demand so the ~100 kB SDK stays out of every page's first load.
 const loadPosthog = () => import("posthog-js").then((module) => module.default);
+let initializing: Promise<PostHog> | undefined;
 
 export function initAnalytics() {
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
   if (!key) return;
-  void loadPosthog().then((posthog) =>
+  initializing ??= loadPosthog().then((posthog) => {
     posthog.init(key, {
       // First-party proxy in next.config.mjs, so ad blockers do not drop Visitors.
       api_host: "/ingest",
@@ -16,12 +17,14 @@ export function initAnalytics() {
       defaults: "2026-08-30",
       person_profiles: "identified_only",
       disable_session_recording: true,
-    }),
-  );
+    });
+    return posthog;
+  });
 }
 
 function whenReady(run: (posthog: PostHog) => void) {
-  void loadPosthog().then((posthog) => {
+  initAnalytics();
+  void (initializing ?? loadPosthog()).then((posthog) => {
     if (posthog.__loaded) run(posthog);
   });
 }

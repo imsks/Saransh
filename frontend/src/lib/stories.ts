@@ -64,6 +64,7 @@ export function isOfficialSource(
 export function toStory(story: ApiStory): Story {
   return {
     id: story.id,
+    tier: story.tier,
     topic: topicFor(story.category),
     imageUrl: story.image_url || undefined,
     headline: story.title_en,
@@ -79,9 +80,10 @@ export function toStory(story: ApiStory): Story {
  * `null` when the API fails or can't be reached, so the page shows the deck error
  * rather than claiming there are no stories (F2 vs F3).
  */
-export async function fetchGuestStories(): Promise<Story[] | null> {
+export async function fetchGuestStories(exclude: string[] = []): Promise<Story[] | null> {
   try {
-    const response = await fetch(`${getApiBaseUrl({ forServer: true })}/feed/guest`, {
+    const query = exclude.length ? `?${new URLSearchParams({ exclude: exclude.join(",") })}` : "";
+    const response = await fetch(`${getApiBaseUrl({ forServer: true })}/feed/guest${query}`, {
       cache: "no-store",
     });
     if (!response.ok) {
