@@ -5,7 +5,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.composer import edition_progress
+from app.composer import DAILY_CARDS, edition_progress
 from app.db.models import STATUS_PUBLISHED, ReadEvent, Story
 
 
@@ -37,7 +37,8 @@ def record_read(
     day: date,
 ) -> int:
     """Record, in the order given, each published Story this reader has not been
-    shown before; return how many they have read on `day`. Does not commit.
+    shown before, up to the day's limit; return how many they have read on `day`.
+    Does not commit.
     """
     published = {
         row.id
@@ -53,6 +54,7 @@ def record_read(
     }
     read_today = count_read(db, user_id, day=day)
     fresh = [i for i in dict.fromkeys(story_ids) if i in published - recorded]
+    fresh = fresh[: max(0, DAILY_CARDS - read_today)]
     for offset, story_id in enumerate(fresh):
         edition, _, _ = edition_progress(read_today + offset)
         db.add(

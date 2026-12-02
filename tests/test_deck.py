@@ -161,6 +161,27 @@ def test_nothing_after_the_days_50(client, reader, add):
     assert (body["edition"], body["position"], body["edition_size"]) == (4, 11, 10)
 
 
+def test_reads_stop_at_the_days_50(client, db_session, reader, add):
+    stories = [add(age=timedelta(minutes=m)) for m in range(1, 53)]
+    me = reader()
+    record(client, me, *stories[:30])
+
+    assert record(client, me, *stories[30:]) == 50
+    assert db_session.query(ReadEvent).count() == 50
+
+
+def test_a_deleted_users_reads_go_with_them(client, db_session, reader, add):
+    me, other = reader(), reader()
+    story = add()
+    record(client, me, story)
+    record(client, other, story)
+
+    db_session.query(User).filter_by(id=me["X-User-Id"]).delete()
+    db_session.commit()
+
+    assert [e.user_id for e in db_session.query(ReadEvent)] == [other["X-User-Id"]]
+
+
 def test_one_readers_reading_does_not_touch_anothers(client, reader, add):
     story = add()
     me, other = reader(), reader()
