@@ -6,6 +6,8 @@ export const ROUTES = {
   privacy: "/privacy",
 } as const;
 
+export const sharedStoryPath = (id: string) => `/s/${id}`;
+
 export function isSharedStoryPath(pathname: string | null | undefined): boolean {
   return pathname?.startsWith("/s/") ?? false;
 }
