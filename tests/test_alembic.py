@@ -48,7 +48,7 @@ def test_every_model_table_is_registered_as_saransh_owned():
     # base, so it is never in Base.metadata and create_all() never sees it.
     assert set(Base.metadata.tables) == SARANSH_OWNED_TABLES
     # What a User tells Saransh lives on the shared `users` row, not a table of ours.
-    assert set(Base.metadata.tables) == {"stories"}
+    assert set(Base.metadata.tables) == {"stories", "read_events"}
     assert set(SharedBase.metadata.tables) == {"users"}
 
 
@@ -690,3 +690,28 @@ def test_drop_waitlist_migration_round_trips_without_changing_other_tables():
                     " VALUES ('Duplicate', 'restored@example.com')"
                 )
             )
+
+
+def test_read_events_migration_matches_the_model(portable_uuid_types):
+    script = _script_directory()
+    revision = script.get_revision("a2b3c4d5e6f7")
+    engine = create_engine("sqlite:///:memory:")
+    with engine.begin() as connection:
+        Base.metadata.tables["stories"].create(connection)
+        context = MigrationContext.configure(
+            connection,
+            opts={
+                "include_name": include_name,
+                "include_object": include_object,
+                # SQLite has no UUID type to reflect.
+                "compare_type": False,
+            },
+        )
+        with Operations.context(context):
+            revision.module.upgrade()
+
+        assert compare_metadata(context, Base.metadata) == []
+
+        with Operations.context(context):
+            revision.module.downgrade()
+        assert inspect(connection).get_table_names() == ["stories"]
