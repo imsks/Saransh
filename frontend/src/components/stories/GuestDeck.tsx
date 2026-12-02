@@ -9,6 +9,7 @@ import { GUEST_DECK_SIZE, type Story } from "@/constants/stories";
 import { track } from "@/lib/analytics";
 import { recordGuestStory } from "@/lib/guest";
 
+import DeckTitle from "./DeckTitle";
 import EndCard from "./EndCard";
 import SwipeDeck from "./SwipeDeck";
 
@@ -29,7 +30,7 @@ export default function GuestDeck({ stories, shownCount }: { stories: Story[]; s
   return (
     <SwipeDeck
       stories={stories}
-      title={<h1 className="font-sans text-[13px] font-semibold text-muted">Today&apos;s edition</h1>}
+      title={<DeckTitle />}
       total={GUEST_DECK_SIZE}
       initialCount={shownCount}
       onStoryShown={onStoryShown}

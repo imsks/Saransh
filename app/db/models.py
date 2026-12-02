@@ -5,9 +5,13 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Column,
+    Date,
     DateTime,
+    ForeignKey,
+    Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
@@ -43,6 +47,31 @@ class Story(CreatedAtMixin, Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+
+
+class ReadEvent(Base):
+    """A card shown to a reader. Used for the day's limit, never showing a Story
+    twice and measurement; never for ranking.
+    """
+
+    __tablename__ = "read_events"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "story_id", "ist_day", name="uq_read_events_user_story_day"
+        ),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # No foreign key: `users` belongs to Rajniti.
+    user_id = Column(String, nullable=False)
+    story_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("stories.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    edition = Column(Integer, nullable=False)
+    shown_at = Column(DateTime(timezone=True), nullable=False)
+    ist_day = Column(Date, nullable=False)
 
 
 def _utcnow() -> datetime:

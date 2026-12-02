@@ -12,11 +12,13 @@ stories and a privacy page.
   before landing on `/read`.
 - Optional PostHog captures pageviews, clicks and the sign-in funnel under one
   ID per person (anonymous, then the User id). No session replay.
-- `/read` shows a Guest up to 6 National and International stories ingested in
-  the last 24 hours, one card per screen. `/stories` redirects there.
+- `/read` shows one card per screen from stories ingested in the last 24 hours.
+  A Guest gets up to 6 National and International stories a day. A signed-in
+  reader gets Editions from the Feed Mix, and each card shown is recorded so it
+  never comes back. `/stories` redirects there.
 - Docker runs the API, frontend and PostgreSQL locally. Deployment uses Cloud Run and Vercel.
 
-Editions, read state, the guest daily limit and the review pipeline are not built.
+The Edition wait, the day-done screen and the review pipeline are not built.
 The temporary [ingest routine prompt](docs/story-ingest-routine.md) publishes directly to
 the API without human review and may use publisher images.
 
@@ -69,7 +71,7 @@ User endpoints accept only the Next.js server's internal key. See the API docs f
 request and response schemas.
 
 Production shares PostgreSQL with [Rajniti](https://rajniti-app.vercel.app).
-Saransh owns only `stories` and its migration version table; its migrations must not
+Saransh owns only `stories`, `read_events` and its migration version table; its migrations must not
 touch Rajniti's tables. Everything Saransh knows about a User lives on the shared
 `users` row (`onboarded_from` and the `saransh_*` columns), whose schema Rajniti's
 migrations own.

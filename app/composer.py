@@ -92,6 +92,20 @@ def compose(
     return _interleave(picks, read_tiers)
 
 
+def edition_progress(read_today: int) -> tuple[int, int, int]:
+    """The current Edition's number (from 1), its size and how much of it is read.
+
+    A full Edition is followed straight on by the next; once the day's last one is
+    full it stays current.
+    """
+    start = 0
+    for number, size in enumerate(EDITION_SIZES, start=1):
+        if read_today < start + size or number == len(EDITION_SIZES):
+            return number, size, min(read_today - start, size)
+        start += size
+    raise AssertionError("EDITION_SIZES is empty")
+
+
 def _newest_first(stories: Iterable[S]) -> list[S]:
     """Ties are broken by id."""
     return sorted(stories, key=lambda s: (s.created_at, s.id), reverse=True)

@@ -2,9 +2,10 @@ from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
 
+from sqlalchemy import exists
 from sqlalchemy.orm import Session
 
-from app.db.models import STATUS_PUBLISHED, Story
+from app.db.models import STATUS_PUBLISHED, ReadEvent, Story
 from app.onboarding import LIVE_TOPICS
 from app.schemas.stories import StoryIn
 
@@ -35,18 +36,25 @@ def list_stories(
     )
 
 
-def list_feed_stories(db: Session, *, since: datetime) -> List[Story]:
-    """Stories a feed may serve: published, tiered, in a live Topic, ingested since."""
-    return (
-        db.query(Story)
-        .filter(
-            Story.status == STATUS_PUBLISHED,
-            Story.tier.isnot(None),
-            Story.category.in_(LIVE_TOPICS),
-            Story.created_at >= since,
-        )
-        .all()
+def list_feed_stories(
+    db: Session, *, since: datetime, unread_by: Optional[str] = None
+) -> List[Story]:
+    """Stories a feed may serve: published, tiered, in a live Topic, ingested since,
+    and never shown to the reader `unread_by`.
+    """
+    query = db.query(Story).filter(
+        Story.status == STATUS_PUBLISHED,
+        Story.tier.isnot(None),
+        Story.category.in_(LIVE_TOPICS),
+        Story.created_at >= since,
     )
+    if unread_by is not None:
+        query = query.filter(
+            ~exists().where(
+                ReadEvent.story_id == Story.id, ReadEvent.user_id == unread_by
+            )
+        )
+    return query.all()
 
 
 def get_story(db: Session, story_id: UUID) -> Optional[Story]:
