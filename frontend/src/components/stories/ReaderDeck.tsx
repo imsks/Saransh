@@ -2,22 +2,20 @@
 
 import { useCallback, useRef, useState } from "react";
 
-import { Icon } from "@/components/ui";
 import type { Story } from "@/constants/stories";
 import { DECK_API, MAX_READ_BATCH, toDeck, type ApiDeck, type ReaderDeckState } from "@/lib/deck";
 
 import DeckTitle from "./DeckTitle";
-import EndCard from "./EndCard";
+import DeckErrorCard from "./DeckErrorCard";
+import EndCard, { EndCardBadge } from "./EndCard";
 import SwipeDeck from "./SwipeDeck";
 
 const caughtUpCard = (
   <EndCard
     icon={
-      <span className="flex size-[52px] items-center justify-center rounded-full bg-ink text-paper">
-        <Icon size={26} strokeWidth={2.4}>
-          <path d="M20 6 9 17l-5-5" />
-        </Icon>
-      </span>
+      <EndCardBadge>
+        <path d="M20 6 9 17l-5-5" />
+      </EndCardBadge>
     }
     headline="You're all caught up"
     body="No more stories right now. New ones arrive through the day."
@@ -45,6 +43,9 @@ function merge(
 /** A signed-in reader's current Edition. */
 export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
   const [deck, setDeck] = useState(initial);
+  /** The last reload failed: the error card stands in for the next story. */
+  const [failed, setFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const seen = useRef(new Set<string>());
   const unsent = useRef(new Set<string>());
   const sending = useRef(Promise.resolve());
@@ -81,7 +82,6 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
     [send],
   );
 
-  /** On failure the deck stays as it is, and the next swipe tries again. */
   const loadMore = async () => {
     if (loading.current) return;
     loading.current = true;
@@ -89,14 +89,21 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
       // Record first, or the reload would offer the same cards again.
       await send();
       const response = await fetch(DECK_API.deck, { cache: "no-store" });
-      if (!response.ok) return;
+      if (!response.ok) throw new Error(`deck ${response.status}`);
       const next = toDeck((await response.json()) as ApiDeck);
       setDeck((held) => merge(held, next, seen.current) ?? held);
+      setFailed(false);
     } catch {
-      // Offline: nothing changes.
+      setFailed(true);
     } finally {
       loading.current = false;
     }
+  };
+
+  const retry = async () => {
+    setRetrying(true);
+    await loadMore();
+    setRetrying(false);
   };
 
   return (
@@ -107,9 +114,16 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
       title={<DeckTitle />}
       total={deck.editionSize}
       initialCount={deck.position - 1}
-      endCard={deck.caughtUp ? caughtUpCard : undefined}
+      endCard={
+        failed ? (
+          <DeckErrorCard busy={retrying} onRetry={retry} />
+        ) : deck.caughtUp ? (
+          caughtUpCard
+        ) : undefined
+      }
+      endNav={failed ? "disabled" : "hidden"}
       onStoryShown={onStoryShown}
-      onPastEnd={deck.caughtUp ? undefined : loadMore}
+      onPastEnd={deck.caughtUp || failed ? undefined : loadMore}
     />
   );
 }

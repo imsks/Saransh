@@ -152,16 +152,34 @@ describe("ReaderDeck", () => {
     expect(top()).toBe("Story 1");
   });
 
-  it("keeps its place when the reload fails, and retries on the next swipe", async () => {
+  it("puts the error card in the next card's place when the reload fails, and Try again retries", async () => {
     reloads = [null, deck([2], { position: 2 })];
     await open(deck([1]));
 
     await press("Next story");
-    expect(top()).toBe("Story 1");
+    expect(screen.getByRole("alert").textContent).toContain("Couldn't load stories");
+    expect(top()).toBe("Couldn't load stories");
     expect(screen.getByText("1 / 15")).toBeTruthy();
+    expect(button("Previous story").disabled).toBe(true);
+    expect(button("Next story").disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await flush();
+    expect(top()).toBe("Story 2");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(reloadCount()).toBe(2);
+  });
+
+  it("keeps the error card when Try again fails too", async () => {
+    reloads = [null, null];
+    await open(deck([1]));
 
     await press("Next story");
-    expect(top()).toBe("Story 2");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await flush();
+
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.getByText("1 / 15")).toBeTruthy();
     expect(reloadCount()).toBe(2);
   });
 
