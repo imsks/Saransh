@@ -1,4 +1,5 @@
-import type { Story, Topic } from "@/constants/stories";
+import { OFFICIAL_SOURCE_DOMAINS, OFFICIAL_SOURCE_LABELS } from "@/constants/sources";
+import { TOPICS, type Story, type Topic } from "@/constants/stories";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { logger } from "@/lib/logger";
 
@@ -16,22 +17,6 @@ export interface ApiStory {
   created_at: string;
 }
 
-function categoryLabel(story: ApiStory): string {
-  const parts = [story.category];
-  if (story.state) parts.push(story.state);
-  return parts.join(" · ");
-}
-
-const TOPICS: Topic[] = [
-  "politics",
-  "civic",
-  "education",
-  "crime",
-  "business",
-  "entertainment",
-  "sports",
-];
-
 const TOPIC_KEYWORDS: [Topic, string[]][] = [
   ["politics", ["politic", "parliament", "election", "minister", "government"]],
   ["education", ["education", "school", "college", "university", "exam"]],
@@ -39,13 +24,10 @@ const TOPIC_KEYWORDS: [Topic, string[]][] = [
   ["business", ["business", "economy", "market", "trade", "job", "employment"]],
   ["entertainment", ["entertainment", "film", "cinema", "music", "bollywood"]],
   ["sports", ["sport", "cricket", "football", "olympic", "match"]],
-  ["civic",["civic", "road", "transport", "health", "hospital", "infrastructure"],],
+  ["civic", ["civic", "road", "transport", "health", "hospital", "infrastructure"]],
 ];
 
-/**
- * Pick the topic from the story's free-text category: an exact topic key first
- * (case-insensitive), then a keyword match. Civic is the default.
- */
+/** An exact topic key first, then a keyword match; civic by default. */
 export function topicFor(category: string): Topic {
   const lowered = category.trim().toLowerCase();
 
@@ -58,40 +40,60 @@ export function topicFor(category: string): Topic {
   return match ? match[0] : "civic";
 }
 
-/** Map a FastAPI story payload into the carousel card shape. */
-export function mapApiStoryToCarousel(story: ApiStory): Story {
-  const label = story.source_label || "Saransh";
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
 
+/** A host on gov.in or nic.in (or a sub-domain, never a look-alike like gov.in.example.com), or a listed label. */
+export function isOfficialSource(
+  sourceUrl?: string | null,
+  sourceLabel?: string | null,
+): boolean {
+  const host = sourceUrl ? hostOf(sourceUrl) : null;
+  if (host && OFFICIAL_SOURCE_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`))) {
+    return true;
+  }
+  const label = sourceLabel?.trim().toLowerCase();
+  return !!label && OFFICIAL_SOURCE_LABELS.some((l) => l.toLowerCase() === label);
+}
+
+export function toStory(story: ApiStory): Story {
   return {
     id: story.id,
-    category: categoryLabel(story),
+    tier: story.tier,
     topic: topicFor(story.category),
     imageUrl: story.image_url || undefined,
-    credit: label,
     headline: story.title_en,
     body: story.summary_en,
-    // No "Verified" and no tick: the API has no `official` field, so nothing
-    // from it may claim verification.
-    source: label,
+    source: story.source_label || undefined,
     sourceUrl: story.source_url || undefined,
+    official: isOfficialSource(story.source_url, story.source_label),
+    createdAt: story.created_at,
   };
 }
 
-/** Latest published Stories for server rendering; an unreachable API yields none. */
-export async function fetchStories(limit = 50): Promise<Story[]> {
+/**
+ * `null` when the API fails or can't be reached, so the page shows the deck error
+ * rather than claiming there are no stories (F2 vs F3).
+ */
+export async function fetchGuestStories(exclude: string[] = []): Promise<Story[] | null> {
   try {
-    const response = await fetch(
-      `${getApiBaseUrl({ forServer: true })}/stories?status=published&limit=${limit}`,
-      { next: { revalidate: 60 } },
-    );
+    const query = exclude.length ? `?${new URLSearchParams({ exclude: exclude.join(",") })}` : "";
+    const response = await fetch(`${getApiBaseUrl({ forServer: true })}/feed/guest${query}`, {
+      cache: "no-store",
+    });
     if (!response.ok) {
-      logger.warn({ status: response.status }, "stories.fetch_failed");
-      return [];
+      logger.error({ status: response.status }, "stories.fetch_failed");
+      return null;
     }
     const stories = (await response.json()) as ApiStory[];
-    return stories.map(mapApiStoryToCarousel);
+    return stories.map(toStory);
   } catch (err) {
-    logger.warn({ err }, "stories.fetch_failed");
-    return [];
+    logger.error({ err }, "stories.fetch_failed");
+    return null;
   }
 }

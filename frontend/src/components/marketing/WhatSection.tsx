@@ -1,24 +1,14 @@
 import type { ReactNode } from "react";
 
-import StoryCarouselClient from "@/components/stories/StoryCarouselClient";
-import { Section, SectionHeader, cardClass, cx, iconChipClass } from "@/components/ui";
+import SwipeDeck from "@/components/stories/SwipeDeck";
+import { Icon, Section, SectionHeader, cardClass, cx, eyebrowClass, iconChipClass } from "@/components/ui";
 import { STORIES } from "@/constants/stories";
 
 function FeatureIcon({ children }: { children: ReactNode }) {
   return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 22 22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
+    <Icon size={20} viewBox="0 0 22 22" strokeWidth={1.8}>
       {children}
-    </svg>
+    </Icon>
   );
 }
 
@@ -62,7 +52,9 @@ export default function WhatSection() {
   return (
     <Section id="how-it-works" aria-labelledby="how-it-works-title">
       <div className="grid grid-cols-1 items-start gap-10 min-[860px]:grid-cols-2 min-[860px]:gap-16">
-        <StoryCarouselClient stories={STORIES} />
+        <div data-regular="" className="mx-auto h-[760px] w-full max-w-[430px]">
+          <SwipeDeck stories={STORIES} title={<p className={eyebrowClass()}>Sample stories</p>} />
+        </div>
 
         <div className="flex flex-col gap-8">
           <SectionHeader

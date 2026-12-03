@@ -1,22 +1,28 @@
 "use client";
 
-import { Button, Field, Input } from "@sutra_ui/ui";
+import { Field, Input } from "@sutra_ui/ui";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { submitOnboarding } from "@/app/onboarding/actions";
+import { BusyButton, buttonClass, cx, pressTransitionClass } from "@/components/ui";
 import { COMING_SOON_INTERESTS, STATES, TOPICS } from "@/constants/onboarding";
 import { track } from "@/lib/analytics";
 import { ROUTES } from "@/lib/routes";
 import type { OnboardingField } from "@/lib/server-api";
 
-const chipClass =
-  "inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 font-sans text-[13.5px] text-ink transition-colors has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-red";
+/** Selection shows through fill and border only, so a chip never changes width. */
+const chipClass = cx(
+  pressTransitionClass,
+  "inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 font-sans text-[14px] font-medium text-ink motion-safe:active:scale-[0.96] has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-red",
+);
 
 const TOPIC_LIMIT = 3;
 
-/** Renders only the questions the shared `users` row has no answer for yet. */
+const toggle = (list: string[], value: string, on: boolean) =>
+  on ? [...list, value] : list.filter((item) => item !== value);
+
 export default function OnboardingForm({
   missingFields,
 }: {
@@ -34,8 +40,6 @@ export default function OnboardingForm({
   const [interests, setInterests] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const selectedTopics = new Set(topics);
-  const selectedInterests = new Set(interests);
   const filteredStates = STATES.filter((option) =>
     option.toLocaleLowerCase().includes(stateSearch.trim().toLocaleLowerCase()),
   );
@@ -78,7 +82,7 @@ export default function OnboardingForm({
         setError("Your edition was saved, but your session could not be refreshed. Please try again.");
         return;
       }
-      router.replace(ROUTES.stories);
+      router.replace(ROUTES.read);
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -151,7 +155,7 @@ export default function OnboardingForm({
                 <input
                   type="checkbox"
                   className="sr-only"
-                  checked={selectedTopics.has(topic.value)}
+                  checked={topics.includes(topic.value)}
                   onChange={(event) => {
                     const checked = event.target.checked;
                     if (checked && topics.length >= TOPIC_LIMIT) {
@@ -159,11 +163,7 @@ export default function OnboardingForm({
                       return;
                     }
                     setError("");
-                    setTopics((current) =>
-                      checked
-                        ? [...current, topic.value]
-                        : current.filter((value) => value !== topic.value),
-                    );
+                    setTopics((current) => toggle(current, topic.value, checked));
                   }}
                 />
                 {topic.label}
@@ -177,13 +177,9 @@ export default function OnboardingForm({
                 <input
                   type="checkbox"
                   className="sr-only"
-                  checked={selectedInterests.has(interest.value)}
+                  checked={interests.includes(interest.value)}
                   onChange={(event) =>
-                    setInterests((current) =>
-                      event.target.checked
-                        ? [...current, interest.value]
-                        : current.filter((value) => value !== interest.value),
-                    )
+                    setInterests((current) => toggle(current, interest.value, event.target.checked))
                   }
                 />
                 {interest.label}
@@ -199,15 +195,14 @@ export default function OnboardingForm({
           {error}
         </p>
       )}
-      <Button
+      <BusyButton
         type="submit"
-        variant="primary"
-        fullWidth
-        isLoading={saving}
-        disabled={saving || status !== "authenticated"}
+        busy={saving}
+        disabled={status !== "authenticated"}
+        className={buttonClass({ variant: "action", fullWidth: true })}
       >
         Read today&apos;s edition
-      </Button>
+      </BusyButton>
     </form>
   );
 }

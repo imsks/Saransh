@@ -1,32 +1,41 @@
 "use client";
 
 import { signIn } from "next-auth/react";
+import { useState } from "react";
 
+import { BusyButton } from "@/components/ui";
 import { track } from "@/lib/analytics";
 import { ROUTES } from "@/lib/routes";
 
 interface SignInButtonProps {
-  /** Where on the site the click came from, for the funnel. */
-  location: "navbar" | "hero" | "bottom_cta";
+  location: "navbar" | "header" | "hero" | "bottom_cta" | "guest_end";
   className: string;
   label?: string;
 }
 
+/**
+ * Busy until the browser leaves for Google. Every sign-in returns to the deck;
+ * middleware sends a User who has not completed setup on to onboarding.
+ */
 export default function SignInButton({
   location,
   className,
-  label = "Sign in with Google",
+  label = "Continue with Google",
 }: SignInButtonProps) {
+  const [loading, setLoading] = useState(false);
+
   return (
-    <button
+    <BusyButton
       type="button"
+      busy={loading}
       className={className}
       onClick={() => {
+        setLoading(true);
         track("sign_in_clicked", { location });
-        void signIn("google", { callbackUrl: ROUTES.onboarding });
+        void signIn("google", { callbackUrl: ROUTES.read });
       }}
     >
       {label}
-    </button>
+    </BusyButton>
   );
 }

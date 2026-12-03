@@ -8,7 +8,6 @@ const css = readFileSync(
   "utf8",
 );
 
-/** Body of the first rule whose selector is exactly `selector`. */
 function block(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = css.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`));
@@ -16,7 +15,6 @@ function block(selector: string): string {
   return match[1];
 }
 
-/** Custom properties declared in a block, as name → value. */
 function tokens(body: string): Map<string, string> {
   const found = new Map<string, string>();
   for (const [, name, value] of Array.from(
@@ -41,6 +39,14 @@ describe("globals.css tokens", () => {
     expect(dark.has("--foreground")).toBe(false);
   });
 
+  it("has no CTA shadow token left", () => {
+    expect(css).not.toContain("cta-shadow");
+  });
+
+  it("switches to the compact layout under 820px tall, except inside a data-regular box", () => {
+    expect(css).toMatch(/@custom-variant compact[\s\S]*max-height: 819\.98px[\s\S]*\[data-regular\]/);
+  });
+
   it("uses the warm dark paper, not the retired cold value", () => {
     expect(dark.get("--paper")).toBe("#191816");
     expect(css).not.toContain("#111417");
@@ -56,6 +62,19 @@ describe("globals.css tokens", () => {
     expect(Array.from(dark.keys()).filter((name) => !light.has(name))).toEqual(
       [],
     );
+  });
+
+  it("gives skeletons their own colours in both themes", () => {
+    expect(light.get("--skeleton")).toBe("#e2e0d8");
+    expect(light.get("--skeleton-shine")).toBe("#f3f2ee");
+    expect(dark.get("--skeleton")).toBe("#2a2824");
+    expect(dark.get("--skeleton-shine")).toBe("#34312c");
+  });
+
+  it("shimmers skeletons every 1.3s, keeps them still under reduced motion, and reveals them after 300ms", () => {
+    expect(css).toMatch(/\.skeleton \{[^}]*animation: skeleton 1\.3s linear infinite/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[^@]*\.skeleton \{\s*animation: none !important/);
+    expect(css).toMatch(/\.reveal-late \{\s*animation: reveal 0s 300ms both/);
   });
 
   it("carries the v1.2 app tokens with the design-system values", () => {

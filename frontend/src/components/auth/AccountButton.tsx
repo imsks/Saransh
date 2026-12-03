@@ -4,19 +4,22 @@ import { Avatar } from "@sutra_ui/ui";
 import { signOut, useSession } from "next-auth/react";
 
 import SignInButton from "@/components/auth/SignInButton";
+import { buttonClass, navLinkClass } from "@/components/ui";
 import { forgetUser } from "@/lib/analytics";
 import { ROUTES } from "@/lib/routes";
 
-const navLinkClass =
-  "inline-flex min-h-11 items-center font-mono text-[11.5px] font-normal uppercase tracking-[0.06em] text-muted transition-colors hover:text-ink";
-
-/** Sign in when signed out; who is signed in, and sign out, when signed in. */
 export default function AccountButton() {
   const { data, status } = useSession();
 
   if (status === "loading") return null;
   if (!data || data.expired) {
-    return <SignInButton location="navbar" className={navLinkClass} label="Sign in" />;
+    return (
+      <SignInButton
+        location="navbar"
+        className={buttonClass({ size: "small" })}
+        label="Sign in"
+      />
+    );
   }
 
   return (

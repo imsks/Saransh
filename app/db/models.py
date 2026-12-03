@@ -5,9 +5,13 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Column,
+    Date,
     DateTime,
+    ForeignKey,
+    Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
@@ -73,3 +77,34 @@ class User(SharedBase):
     saransh_onboarded_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=_utcnow)
     updated_at = Column(DateTime, nullable=False, default=_utcnow, onupdate=_utcnow)
+
+
+class ReadEvent(Base):
+    """A card shown to a reader. Used for the day's limit, never showing a Story
+    twice and measurement; never for ranking. Rows go with their User or Story.
+    """
+
+    __tablename__ = "read_events"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "story_id", "ist_day", name="uq_read_events_user_story_day"
+        ),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # A Column, not "users.id": `users` is Rajniti's, mapped on SharedBase.
+    user_id = Column(
+        String,
+        ForeignKey(
+            User.__table__.c.id, ondelete="CASCADE", name="fk_read_events_user_id"
+        ),
+        nullable=False,
+    )
+    story_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("stories.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    edition = Column(Integer, nullable=False)
+    shown_at = Column(DateTime(timezone=True), nullable=False)
+    ist_day = Column(Date, nullable=False)

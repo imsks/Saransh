@@ -15,7 +15,7 @@ export default function Hero() {
           <div className="mb-2.5 flex flex-col gap-3">
             <SignInButton location="hero" className={buttonClass({ fullWidth: true })} />
             <Link
-              href={ROUTES.stories}
+              href={ROUTES.read}
               className={buttonClass({ variant: "secondary", fullWidth: true })}
             >
               Read today&apos;s stories

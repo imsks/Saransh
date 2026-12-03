@@ -1,11 +1,12 @@
-"""Persistence helpers for Stories."""
-
+from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
 
+from sqlalchemy import exists
 from sqlalchemy.orm import Session
 
-from app.db.models import STATUS_PUBLISHED, Story
+from app.db.models import STATUS_PUBLISHED, ReadEvent, Story
+from app.onboarding import LIVE_TOPICS
 from app.schemas.stories import StoryIn
 
 
@@ -18,14 +19,14 @@ def list_stories(
     state: Optional[str] = None,
     status: Optional[str] = None,
 ) -> List[Story]:
-    """Return stories newest-first, filtered by any supplied criteria."""
     query = db.query(Story)
-    if category is not None:
-        query = query.filter(Story.category == category)
-    if state is not None:
-        query = query.filter(Story.state == state)
-    if status is not None:
-        query = query.filter(Story.status == status)
+    for column, value in (
+        (Story.category, category),
+        (Story.state, state),
+        (Story.status, status),
+    ):
+        if value is not None:
+            query = query.filter(column == value)
     # id breaks created_at ties so offset paging stays stable.
     return (
         query.order_by(Story.created_at.desc(), Story.id.desc())
@@ -35,13 +36,32 @@ def list_stories(
     )
 
 
+def list_feed_stories(
+    db: Session, *, since: datetime, unread_by: Optional[str] = None
+) -> List[Story]:
+    """Stories a feed may serve: published, tiered, in a live Topic, ingested since,
+    and never shown to the reader `unread_by`.
+    """
+    query = db.query(Story).filter(
+        Story.status == STATUS_PUBLISHED,
+        Story.tier.isnot(None),
+        Story.category.in_(LIVE_TOPICS),
+        Story.created_at >= since,
+    )
+    if unread_by is not None:
+        query = query.filter(
+            ~exists().where(
+                ReadEvent.story_id == Story.id, ReadEvent.user_id == unread_by
+            )
+        )
+    return query.all()
+
+
 def get_story(db: Session, story_id: UUID) -> Optional[Story]:
-    """Return a single story by ID, or None if it does not exist."""
     return db.query(Story).filter(Story.id == story_id).first()
 
 
 def create_story(db: Session, payload: StoryIn) -> Story:
-    """Persist a story as published, rolling back on failure."""
     try:
         story = Story(
             title_en=payload.title_en,

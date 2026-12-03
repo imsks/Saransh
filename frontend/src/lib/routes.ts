@@ -1,13 +1,14 @@
-/**
- * App paths and active external links.
- */
 export const ROUTES = {
   home: "/",
-  stories: "/stories",
+  read: "/read",
   onboarding: "/onboarding",
   contribute: "/#contribute",
   privacy: "/privacy",
 } as const;
+
+export function isSharedStoryPath(pathname: string | null | undefined): boolean {
+  return pathname?.startsWith("/s/") ?? false;
+}
 
 export const EXTERNAL = {
   repo: "https://github.com/imsks/Saransh",

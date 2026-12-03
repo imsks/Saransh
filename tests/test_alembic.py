@@ -48,7 +48,7 @@ def test_every_model_table_is_registered_as_saransh_owned():
     # base, so it is never in Base.metadata and create_all() never sees it.
     assert set(Base.metadata.tables) == SARANSH_OWNED_TABLES
     # What a User tells Saransh lives on the shared `users` row, not a table of ours.
-    assert set(Base.metadata.tables) == {"stories"}
+    assert set(Base.metadata.tables) == {"stories", "read_events"}
     assert set(SharedBase.metadata.tables) == {"users"}
 
 
@@ -218,6 +218,8 @@ def test_migration_runner_upgrades_a_versioned_database():
             "gen_random_uuid", 0, lambda: str(uuid.uuid4())
         )
         for statement in (
+            # Rajniti's table; read_events references it.
+            "CREATE TABLE users (id TEXT PRIMARY KEY)",
             "CREATE TABLE alembic_version_saransh (version_num VARCHAR(32))",
             "INSERT INTO alembic_version_saransh VALUES ('a7b8c9d0e1f2')",
             "CREATE TABLE stories (id TEXT PRIMARY KEY, title_en TEXT,"
@@ -690,3 +692,73 @@ def test_drop_waitlist_migration_round_trips_without_changing_other_tables():
                     " VALUES ('Duplicate', 'restored@example.com')"
                 )
             )
+
+
+def test_read_events_migrations_match_the_model(portable_uuid_types):
+    script = _script_directory()
+    revisions = [script.get_revision(r) for r in ("a2b3c4d5e6f7", "b4c5d6e7f8a9")]
+    engine = create_engine("sqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE users (id TEXT PRIMARY KEY)"))
+        Base.metadata.tables["stories"].create(connection)
+        context = MigrationContext.configure(
+            connection,
+            opts={
+                "include_name": include_name,
+                "include_object": include_object,
+                # SQLite has no UUID type to reflect.
+                "compare_type": False,
+            },
+        )
+        with Operations.context(context):
+            for revision in revisions:
+                revision.module.upgrade()
+
+        assert compare_metadata(context, Base.metadata) == []
+        assert {c["name"] for c in inspect(connection).get_columns("users")} == {"id"}
+
+        with Operations.context(context):
+            for revision in reversed(revisions):
+                revision.module.downgrade()
+        assert set(inspect(connection).get_table_names()) == {"users", "stories"}
+
+
+def test_read_events_user_cascade_drops_orphans_then_cascades():
+    script = _script_directory()
+    create, cascade = (
+        script.get_revision(r).module for r in ("a2b3c4d5e6f7", "b4c5d6e7f8a9")
+    )
+    engine = create_engine("sqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+        for statement in (
+            "CREATE TABLE users (id TEXT PRIMARY KEY)",
+            "CREATE TABLE stories (id CHAR(32) PRIMARY KEY)",
+            "INSERT INTO users VALUES ('kept'), ('deleted-later')",
+            "INSERT INTO stories VALUES ('s1')",
+        ):
+            connection.execute(text(statement))
+        with Operations.context(MigrationContext.configure(connection)):
+            create.upgrade()
+        for row, user in enumerate(("kept", "deleted-later", "already-gone")):
+            connection.execute(
+                text(
+                    "INSERT INTO read_events VALUES"
+                    " (:id, :user, 's1', 1, '2026-12-02 10:00:00', '2026-12-02')"
+                ),
+                {"id": f"e{row}", "user": user},
+            )
+
+        with Operations.context(MigrationContext.configure(connection)):
+            cascade.upgrade()
+        (foreign_key,) = [
+            fk
+            for fk in inspect(connection).get_foreign_keys("read_events")
+            if fk["referred_table"] == "users"
+        ]
+        assert foreign_key["options"]["ondelete"] == "CASCADE"
+        connection.execute(text("DELETE FROM users WHERE id = 'deleted-later'"))
+
+        assert connection.execute(
+            text("SELECT user_id FROM read_events")
+        ).scalars().all() == ["kept"]

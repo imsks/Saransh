@@ -14,7 +14,9 @@ jest.mock("next/navigation", () => ({
     throw new Error("NEXT_REDIRECT");
   }),
 }));
-jest.mock("@/components/layout", () => ({ Navbar: () => null, Footer: () => null }));
+jest.mock("@/components/layout", () => ({
+  PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
+}));
 jest.mock("@/components/onboarding/OnboardingForm", () => ({
   __esModule: true,
   default: ({ missingFields }: { missingFields: string[] }) => (
@@ -66,6 +68,6 @@ describe("OnboardingPage", () => {
 
     await expect(OnboardingPage()).rejects.toThrow("NEXT_REDIRECT");
 
-    expect(redirect).toHaveBeenCalledWith("/stories");
+    expect(redirect).toHaveBeenCalledWith("/read");
   });
 });

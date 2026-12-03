@@ -1,0 +1,63 @@
+"""The signed-in reader's deck and read state.
+
+The reader is only ever `get_current_user`; no route takes a user id.
+"""
+
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.api.dependencies import get_current_user
+from app.clock import ist_day
+from app.composer import ELIGIBLE_FOR, compose, edition_progress
+from app.db.database import get_db
+from app.db.models import User
+from app.db.repositories import read_events as read_repo
+from app.db.repositories import stories as stories_repo
+from app.schemas.deck import DeckOut, ReadIn, ReadOut
+
+router = APIRouter(tags=["Deck"])
+
+
+@router.get("/me/deck", response_model=DeckOut)
+def read_deck(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The rest of the reader's current Edition, or `caught_up` when nothing
+    eligible is left.
+    """
+    now = datetime.now(timezone.utc)
+    read_today = read_repo.list_read_stories(db, user.id, day=ist_day(now))
+    cards = compose(
+        stories_repo.list_feed_stories(db, since=now - ELIGIBLE_FOR, unread_by=user.id),
+        state=user.state,
+        topics=user.saransh_topics or [],
+        read_today=read_today,
+    )
+    edition, size, read_in_edition = edition_progress(len(read_today))
+    return DeckOut(
+        state="reading" if cards else "caught_up",
+        edition=edition,
+        position=read_in_edition + 1,
+        edition_size=size,
+        read_today=len(read_today),
+        cards=cards,
+    )
+
+
+@router.post("/me/read", response_model=ReadOut)
+def record_read(
+    payload: ReadIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Record cards shown to the reader. Repeats, unknown ids and unpublished
+    Stories are ignored.
+    """
+    # Hold the reader's row lock through the commit so concurrent calls serialise.
+    db.refresh(user, with_for_update=True)
+    now = datetime.now(timezone.utc)
+    read_today = read_repo.record_read(
+        db, user.id, payload.story_ids, shown_at=now, day=ist_day(now)
+    )
+    db.commit()
+    return ReadOut(read_today=read_today)
