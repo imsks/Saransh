@@ -3,8 +3,6 @@ import { Bone, cardClass, cx } from "@/components/ui";
 import DeckFrame from "./DeckFrame";
 import DeckTitle from "./DeckTitle";
 
-const textLines = ["w-full", "w-full", "w-[86%]", "w-[60%]"];
-
 /**
  * The deck's shape while today's stories load. On a page load it appears only after
  * 300ms; a retry the reader asked for shows it at once.
@@ -23,9 +21,10 @@ export default function DeckSkeleton({ immediate = false }: { immediate?: boolea
             <Bone className="h-[22px] w-[92%]" />
             <Bone className="h-[22px] w-[70%]" />
             <div className="h-1" />
-            {textLines.map((width, i) => (
-              <Bone key={i} className={cx("h-[13px]", width)} />
-            ))}
+            <Bone className="h-[13px] w-full" />
+            <Bone className="h-[13px] w-full" />
+            <Bone className="h-[13px] w-[86%]" />
+            <Bone className="h-[13px] w-[60%]" />
             <div className="flex-1" />
             <div className="flex min-h-11 items-center gap-2">
               <Bone className="h-3 w-[32%]" />
