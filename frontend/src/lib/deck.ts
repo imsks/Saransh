@@ -22,6 +22,8 @@ export interface ReaderDeckState {
   /** The place in the Edition of the first of `stories`, from 1. */
   position: number;
   editionSize: number;
+  /** Stories read today; 0 with `caughtUp` means there were none to read at all. */
+  readToday: number;
   stories: Story[];
 }
 
@@ -31,6 +33,7 @@ export function toDeck(deck: ApiDeck): ReaderDeckState {
     edition: deck.edition,
     position: deck.position,
     editionSize: deck.edition_size,
+    readToday: deck.read_today,
     stories: deck.cards.map(toStory),
   };
 }
