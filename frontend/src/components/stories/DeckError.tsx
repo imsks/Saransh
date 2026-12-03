@@ -9,7 +9,7 @@ import DeckSkeleton from "./DeckSkeleton";
 import DeckTitle from "./DeckTitle";
 
 /** How long the skeleton shows before the error card, so a fast failure doesn't flicker. */
-export const ERROR_SKELETON_MS = 3000;
+export const ERROR_SKELETON_MS = 2000;
 
 /**
  * The whole deck failed to load. The skeleton shows first, on the page load and on
