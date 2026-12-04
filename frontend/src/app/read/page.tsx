@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   description: "Today's short, sourced news stories from India.",
 };
 
-/** Rendered per request: the feed covers the last 24 hours. */
+/** Rendered per request: the feed follows newly ingested stories. */
 export const dynamic = "force-dynamic";
 
 /** `null` when it can't be loaded, so the page shows the deck error. */
