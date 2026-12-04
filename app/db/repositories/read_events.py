@@ -29,10 +29,17 @@ def count_read(db: Session, user_id: str, *, day: date) -> int:
     )
 
 
-def last_shown_at(db: Session, user_id: str, *, day: date) -> Optional[datetime]:
+def edition_last_shown_at(
+    db: Session, user_id: str, *, day: date, edition: int
+) -> Optional[datetime]:
+    """When the last card of `edition` was shown on `day`, or `None` if none was."""
     shown_at = (
         db.query(func.max(ReadEvent.shown_at))
-        .filter(ReadEvent.user_id == user_id, ReadEvent.ist_day == day)
+        .filter(
+            ReadEvent.user_id == user_id,
+            ReadEvent.ist_day == day,
+            ReadEvent.edition == edition,
+        )
         .scalar()
     )
     # SQLite hands back naive datetimes; stored values are UTC.

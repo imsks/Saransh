@@ -34,10 +34,13 @@ class EditionClock:
 
 
 def edition_clock(
-    read_today: int, last_shown_at: Optional[datetime], now: datetime
+    read_today: int, previous_ended_at: Optional[datetime], now: datetime
 ) -> EditionClock:
     """Where today's reading stands. An Edition ends only when full; the next opens
     `EDITION_WAIT` after its last card, and midnight IST starts a new day.
+
+    `previous_ended_at` is when the Edition before the current one got its last
+    card. Cards recorded during the wait, say from a stale tab, do not end it.
     """
     resets_at = next_midnight(now)
     if read_today >= DAILY_CARDS:
@@ -45,8 +48,8 @@ def edition_clock(
         return EditionClock("day_done", len(EDITION_SIZES), size, size, resets_at)
 
     edition, size, read_in_edition = edition_progress(read_today)
-    if read_in_edition == 0 and last_shown_at is not None:
-        opens_at = min(last_shown_at + EDITION_WAIT, resets_at)
+    if edition > 1 and previous_ended_at is not None:
+        opens_at = min(previous_ended_at + EDITION_WAIT, resets_at)
         if now < opens_at:
             done = EDITION_SIZES[edition - 2]
             return EditionClock("edition_done", edition - 1, done, done, opens_at)

@@ -12,7 +12,7 @@ stories and a privacy page.
   before landing on `/read`.
 - Optional PostHog captures pageviews, clicks and the sign-in funnel under one
   ID per person (anonymous, then the User id). No session replay.
-- `/read` shows one card per screen from stories ingested in the last 24 hours.
+- `/read` shows one card per screen from the 200 newest eligible stories.
   A Guest gets up to 6 National and International stories a day. A signed-in
   reader gets Editions from the Feed Mix, and each card shown is recorded so it
   never comes back. `/stories` redirects there.

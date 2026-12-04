@@ -6,6 +6,7 @@ import type { Story } from "@/constants/stories";
 import { DECK_API, MAX_READ_BATCH, toDeck, type ApiDeck, type ReaderDeckState } from "@/lib/deck";
 
 import DeckTitle from "./DeckTitle";
+import DeckErrorCard from "./DeckErrorCard";
 import { readerEndCard } from "./ReaderEndCards";
 import SwipeDeck from "./SwipeDeck";
 
@@ -32,6 +33,9 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
   const [deck, setDeck] = useState(initial);
   /** Bumped when a wait ends, so the next Edition or day starts afresh. */
   const [opening, setOpening] = useState(0);
+  /** The last reload failed: the error card stands in for the next story. */
+  const [failed, setFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const seen = useRef(new Set<string>());
   const unsent = useRef(new Set<string>());
   const sending = useRef(Promise.resolve());
@@ -68,7 +72,6 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
     [send],
   );
 
-  /** On failure the deck stays as it is, and the next swipe tries again. */
   const loadMore = async () => {
     if (loading.current) return;
     loading.current = true;
@@ -76,30 +79,37 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
       // Record first, or the reload would offer the same cards again.
       await send();
       const response = await fetch(DECK_API.deck, { cache: "no-store" });
-      if (!response.ok) return;
+      if (!response.ok) throw new Error(`deck ${response.status}`);
       const next = toDeck((await response.json()) as ApiDeck);
       setDeck((held) => merge(held, next, seen.current) ?? held);
+      setFailed(false);
     } catch {
-      // Offline: nothing changes.
+      setFailed(true);
     } finally {
       loading.current = false;
     }
   };
 
+  const retry = async () => {
+    setRetrying(true);
+    await loadMore();
+    setRetrying(false);
+  };
+
   /** When a countdown ends; a server still saying "wait" leaves the deck as it is. */
-  const { status, edition } = deck;
+  const { status, edition, opensAt } = deck;
   const reopen = useCallback(async () => {
     try {
       const response = await fetch(DECK_API.deck, { cache: "no-store" });
       if (!response.ok) return;
       const next = toDeck((await response.json()) as ApiDeck);
-      if (next.status === status && next.edition === edition) return;
+      if (next.status === status && next.edition === edition && next.opensAt === opensAt) return;
       setOpening((n) => n + 1);
       setDeck(next);
     } catch {
       // Offline: the countdown asks again.
     }
-  }, [status, edition]);
+  }, [status, edition, opensAt]);
 
   return (
     <SwipeDeck
@@ -109,9 +119,10 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
       title={<DeckTitle />}
       total={deck.editionSize}
       initialCount={deck.position - 1}
-      endCard={readerEndCard(deck, reopen)}
+      endCard={failed ? <DeckErrorCard busy={retrying} onRetry={retry} /> : readerEndCard(deck, reopen)}
+      endNav={failed ? "disabled" : "hidden"}
       onStoryShown={onStoryShown}
-      onPastEnd={deck.status === "reading" ? loadMore : undefined}
+      onPastEnd={deck.status === "reading" && !failed ? loadMore : undefined}
     />
   );
 }

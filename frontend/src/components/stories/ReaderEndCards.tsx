@@ -2,20 +2,17 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { Icon } from "@/components/ui";
 import { DAILY_CARDS, EDITION_SIZES, type ReaderDeckState } from "@/lib/deck";
 
-import EndCard from "./EndCard";
+import EndCard, { EndCardBadge } from "./EndCard";
 
 /** While the server still says "wait" (clocks differ), ask again this often. */
 const RETRY_MS = 15_000;
 
 const checkIcon = (
-  <span className="flex size-[52px] items-center justify-center rounded-full bg-ink text-paper">
-    <Icon size={26} strokeWidth={2.4}>
-      <path d="M20 6 9 17l-5-5" />
-    </Icon>
-  </span>
+  <EndCardBadge>
+    <path d="M20 6 9 17l-5-5" />
+  </EndCardBadge>
 );
 
 function formatLeft(ms: number) {
@@ -103,6 +100,7 @@ export function readerEndCard(deck: ReaderDeckState, onReopen: () => void) {
     case "caught_up":
       return (
         <EndCard
+          serif
           icon={checkIcon}
           headline="You're all caught up"
           body="No more stories right now. New ones arrive through the day."
@@ -115,7 +113,7 @@ export function readerEndCard(deck: ReaderDeckState, onReopen: () => void) {
       );
     case "edition_done":
       return (
-        <EndCard icon={checkIcon} headline="You're done for now">
+        <EndCard serif icon={checkIcon} headline="You're done for now">
           <Box label="Next edition in">
             {deck.opensAt && <Countdown until={deck.opensAt} onDone={onReopen} />}
           </Box>
@@ -124,7 +122,7 @@ export function readerEndCard(deck: ReaderDeckState, onReopen: () => void) {
       );
     case "day_done":
       return (
-        <EndCard icon={checkIcon} headline="That's all for today" body="You've read all four editions.">
+        <EndCard serif icon={checkIcon} headline="That's all for today" body="You've read all four editions.">
           <Box label="New stories in">
             {deck.opensAt && <Countdown until={deck.opensAt} onDone={onReopen} />}
           </Box>

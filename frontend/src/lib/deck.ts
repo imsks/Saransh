@@ -30,6 +30,7 @@ export interface ReaderDeckState {
   /** The place in the Edition of the first of `stories`, from 1. */
   position: number;
   editionSize: number;
+  /** Stories read today; 0 with `caught_up` means there were none to read at all. */
   readToday: number;
   /** ISO time the next Edition opens (edition_done) or the day resets (day_done). */
   opensAt: string | null;

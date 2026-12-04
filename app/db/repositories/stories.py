@@ -1,8 +1,7 @@
-from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
 
-from sqlalchemy import exists
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.db.models import STATUS_PUBLISHED, ReadEvent, Story
@@ -37,17 +36,22 @@ def list_stories(
 
 
 def list_feed_stories(
-    db: Session, *, since: datetime, unread_by: Optional[str] = None
+    db: Session, *, limit: int, unread_by: Optional[str] = None
 ) -> List[Story]:
-    """Stories a feed may serve: published, tiered, in a live Topic, ingested since,
-    and never shown to the reader `unread_by`.
+    """Stories a feed may serve: the `limit` newest that are published, tiered and
+    in a live Topic, less any already shown to the reader `unread_by`.
     """
-    query = db.query(Story).filter(
-        Story.status == STATUS_PUBLISHED,
-        Story.tier.isnot(None),
-        Story.category.in_(LIVE_TOPICS),
-        Story.created_at >= since,
+    newest = (
+        select(Story.id)
+        .where(
+            Story.status == STATUS_PUBLISHED,
+            Story.tier.isnot(None),
+            Story.category.in_(LIVE_TOPICS),
+        )
+        .order_by(Story.created_at.desc(), Story.id.desc())
+        .limit(limit)
     )
+    query = db.query(Story).filter(Story.id.in_(newest))
     if unread_by is not None:
         query = query.filter(
             ~exists().where(

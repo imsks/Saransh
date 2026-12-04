@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.clock import edition_clock, ist_day
-from app.composer import ELIGIBLE_FOR, compose
+from app.composer import FEED_POOL, compose, edition_progress
 from app.db.database import get_db
 from app.db.models import User
 from app.db.repositories import read_events as read_repo
@@ -28,15 +28,15 @@ def read_deck(user: User = Depends(get_current_user), db: Session = Depends(get_
     now = datetime.now(timezone.utc)
     day = ist_day(now)
     read_today = read_repo.list_read_stories(db, user.id, day=day)
-    clock = edition_clock(
-        len(read_today), read_repo.last_shown_at(db, user.id, day=day), now
+    edition, _, _ = edition_progress(len(read_today))
+    ended_at = read_repo.edition_last_shown_at(
+        db, user.id, day=day, edition=edition - 1
     )
+    clock = edition_clock(len(read_today), ended_at, now)
     cards: list = []
     if clock.state == "reading":
         cards = compose(
-            stories_repo.list_feed_stories(
-                db, since=now - ELIGIBLE_FOR, unread_by=user.id
-            ),
+            stories_repo.list_feed_stories(db, limit=FEED_POOL, unread_by=user.id),
             state=user.state,
             topics=user.saransh_topics or [],
             read_today=read_today,

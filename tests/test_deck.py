@@ -57,6 +57,18 @@ def add(db_session):
     return _add
 
 
+@pytest.fixture()
+def big_pool(monkeypatch):
+    """Widen the feed pool so there are enough Stories to fill Editions."""
+    monkeypatch.setattr("app.api.deck.FEED_POOL", 100)
+
+
+@pytest.fixture()
+def small_pool(monkeypatch):
+    """A pool small enough to overflow."""
+    monkeypatch.setattr("app.api.deck.FEED_POOL", 10)
+
+
 def deck(client, headers):
     response = client.get(DECK, headers=headers)
     assert response.status_code == 200
@@ -105,7 +117,7 @@ def test_no_user_id_is_taken_from_the_body_or_query(client, db_session, reader, 
     assert [e.user_id for e in db_session.query(ReadEvent)] == [me["X-User-Id"]]
 
 
-def test_reading_returns_the_first_edition(client, reader, add):
+def test_reading_returns_the_first_edition(client, reader, add, big_pool):
     stories = [add(age=timedelta(minutes=m)) for m in range(1, 21)]
 
     body = deck(client, reader())
@@ -116,7 +128,9 @@ def test_reading_returns_the_first_edition(client, reader, add):
     assert card_ids(body) == stories[:15]
 
 
-def test_resumes_at_the_next_unread_card_and_never_shows_one_twice(client, reader, add):
+def test_resumes_at_the_next_unread_card_and_never_shows_one_twice(
+    client, reader, add, big_pool
+):
     stories = [add(age=timedelta(minutes=m)) for m in range(1, 21)]
     me = reader()
 
@@ -128,7 +142,7 @@ def test_resumes_at_the_next_unread_card_and_never_shows_one_twice(client, reade
 
 
 def test_a_full_edition_waits_four_hours_then_the_next_opens(
-    client, db_session, reader, add
+    client, db_session, reader, add, big_pool
 ):
     stories = [add(age=timedelta(minutes=m)) for m in range(1, 21)]
     me = reader()
@@ -155,6 +169,19 @@ def test_a_full_edition_waits_four_hours_then_the_next_opens(
     assert card_ids(body) == stories[15:]
 
 
+def test_a_card_recorded_during_the_wait_does_not_end_it(client, reader, add, big_pool):
+    stories = [add(age=timedelta(minutes=m)) for m in range(1, 21)]
+    me = reader()
+    record(client, me, *stories[:15])
+    opens_at = deck(client, me)["next_opens_at"]
+
+    record(client, me, stories[15])
+    body = deck(client, me)
+
+    assert (body["state"], body["cards"]) == ("edition_done", [])
+    assert (body["edition"], body["next_opens_at"]) == (1, opens_at)
+
+
 def test_caught_up_when_nothing_eligible_is_left(client, reader, add):
     me = reader()
     assert deck(client, me)["state"] == "caught_up"
@@ -167,7 +194,7 @@ def test_caught_up_when_nothing_eligible_is_left(client, reader, add):
     assert (body["edition"], body["position"], body["read_today"]) == (1, 2, 1)
 
 
-def test_nothing_after_the_days_50(client, reader, add):
+def test_nothing_after_the_days_50(client, reader, add, big_pool):
     stories = [add(age=timedelta(minutes=m)) for m in range(1, 53)]
     me = reader()
     assert record(client, me, *stories[:50]) == 50
@@ -238,7 +265,6 @@ def test_a_story_read_on_an_earlier_day_never_returns(client, db_session, reader
         {"category": "entertainment"},
         {"category": "sports"},
         {"status": "draft"},
-        {"age": timedelta(hours=24, minutes=1)},
         {"tier": "state", "state": "Kerala"},
     ],
 )
@@ -248,6 +274,16 @@ def test_never_serves_an_ineligible_story(client, reader, add, overrides):
     assert deck(client, reader())["state"] == "caught_up"
 
 
+def test_an_unread_older_story_does_not_replace_a_read_one(
+    client, reader, add, small_pool
+):
+    stories = [add(age=timedelta(days=m)) for m in range(1, 13)]
+    me = reader()
+    record(client, me, *stories[:4])
+
+    assert card_ids(deck(client, me)) == stories[4:10]
+
+
 def test_uses_the_readers_state(client, reader, add):
     story = add(tier="state", state="Bihar")
 
@@ -255,7 +291,7 @@ def test_uses_the_readers_state(client, reader, add):
     assert card_ids(deck(client, reader(state="Atlantis"))) == []
 
 
-def test_uses_the_readers_topics(client, reader, add):
+def test_uses_the_readers_topics(client, reader, add, big_pool):
     civic = [
         add(age=timedelta(hours=2, minutes=m), category="civic") for m in range(20)
     ]
