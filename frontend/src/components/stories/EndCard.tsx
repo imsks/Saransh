@@ -18,12 +18,15 @@ export default function EndCard({
   headline,
   body,
   role,
+  serif = false,
   children,
 }: {
   icon: ReactNode;
   headline: string;
-  body: string;
+  body?: string;
   role?: "alert" | "status";
+  /** A serif headline, as on the reader's end screens. */
+  serif?: boolean;
   children?: ReactNode;
 }) {
   // An alert or status is not an article, so a card with a role is a plain div.
@@ -32,8 +35,8 @@ export default function EndCard({
   return (
     <Card role={role} className={cx(cardClass({ variant: "elevated", padding: "none" }), "flex h-full w-full flex-col items-center justify-center gap-4 overflow-hidden bg-tint px-6 text-center font-sans")}>
       {icon}
-      <h2 className="font-sans text-[27px] font-bold leading-[1.3] tracking-[-0.01em] text-ink">{headline}</h2>
-      <p className="text-[15.5px] leading-[1.65] text-body">{body}</p>
+      <h2 className={cx(serif ? "font-serif" : "font-sans", "text-[27px] font-bold leading-[1.3] tracking-[-0.01em] text-ink")}>{headline}</h2>
+      {body && <p className="text-[15.5px] leading-[1.65] text-body">{body}</p>}
       {children}
     </Card>
   );

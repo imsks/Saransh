@@ -52,7 +52,7 @@ async function readerScreen(userId: string, sessionName: string) {
     <DeckScreen action={<ReaderAvatar name={name ?? sessionName} />}>
       {!deck ? (
         <DeckError />
-      ) : deck.caughtUp && deck.readToday === 0 ? (
+      ) : deck.status === "caught_up" && deck.readToday === 0 ? (
         <DeckEmpty />
       ) : (
         <ReaderDeck initial={deck} />

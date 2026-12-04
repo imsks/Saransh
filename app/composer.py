@@ -15,7 +15,7 @@ from uuid import UUID
 
 from app.onboarding import INDIAN_STATES
 
-FEED_POOL = 10
+FEED_POOL = 200
 EDITION_SIZES = (15, 15, 10, 10)
 DAILY_CARDS = sum(EDITION_SIZES)
 GUEST_CARDS = 6

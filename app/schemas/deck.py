@@ -1,4 +1,5 @@
-from typing import List, Literal
+from datetime import datetime
+from typing import List, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -17,10 +18,12 @@ class ReadOut(BaseModel):
 
 
 class DeckOut(BaseModel):
-    state: Literal["reading", "caught_up"]
+    state: Literal["reading", "caught_up", "edition_done", "day_done"]
     edition: int
     # The place in the Edition of the first of `cards`, from 1.
     position: int
     edition_size: int
     read_today: int
     cards: List[StoryOut]
+    next_opens_at: Optional[datetime] = None
+    resets_at: Optional[datetime] = None
