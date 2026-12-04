@@ -1,3 +1,4 @@
+export { default as Bone } from "./Bone";
 export { default as BusyButton } from "./BusyButton";
 export { default as ExternalLink } from "./ExternalLink";
 export { default as Icon } from "./Icon";

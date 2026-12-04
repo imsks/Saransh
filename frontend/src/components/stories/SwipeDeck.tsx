@@ -12,6 +12,7 @@ import {
 import { Icon, circleButtonClass, cx } from "@/components/ui";
 import type { Story } from "@/constants/stories";
 
+import { DeckStrip, deckHintClass, deckNavClass } from "./DeckFrame";
 import StoryCard from "./StoryCard";
 
 /** Motion */
@@ -51,12 +52,6 @@ function cardTransform(offset: number, dx: number): string {
   return raise(offset === 1 && dx < 0 ? p : 0);
 }
 
-/**
- * `title` sits left of the counter: the page's h1, or a plain label in a preview.
- * `total` is what the counter and bar count towards when the deck has a fixed size.
- * `onPastEnd` makes Next on the last card ask for more; once `stories` grows (or an
- * `endCard` arrives) the deck moves on.
- */
 export default function SwipeDeck({
   stories,
   title,
@@ -66,6 +61,7 @@ export default function SwipeDeck({
   onStoryShown,
   onEndShown,
   onPastEnd,
+  endNav = "hidden",
 }: {
   stories: Story[];
   title: ReactNode;
@@ -75,6 +71,7 @@ export default function SwipeDeck({
   onStoryShown?: (story: Story) => void;
   onEndShown?: () => void;
   onPastEnd?: () => void;
+  endNav?: "hidden" | "disabled";
 }) {
   const [index, setIndex] = useState(0);
   const [dx, setDx] = useState(0);
@@ -87,6 +84,7 @@ export default function SwipeDeck({
 
   const last = stories.length - (endCard ? 0 : 1);
   const atEnd = !!endCard && index === stories.length;
+  const showNav = !atEnd || endNav === "disabled";
   const count = Math.min(total, initialCount + Math.min(index + 1, stories.length));
   const canMove = (move: Move) => (move === 1 ? index < last : index > 0);
   const asksForMore = (move: Move) => move === 1 && index === last && !!onPastEnd;
@@ -183,23 +181,13 @@ export default function SwipeDeck({
     <section
       aria-roledescription="carousel"
       aria-label="Stories"
-      className={cx("flex h-full w-full flex-col pb-[22px]", !atEnd && "compact:pb-2.5")}
+      className={cx("flex h-full w-full flex-col pb-[22px]", showNav && "compact:pb-2.5")}
     >
-      <div className="mb-4 shrink-0 compact:mb-2.5">
-        <div className="flex items-baseline justify-between gap-3 px-0.5">
-          {title}
-          <span aria-live="polite" className="shrink-0 font-sans text-[13px] font-semibold text-muted">
-            {count} / {total}
-          </span>
-        </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line-heavy">
-          <div
-            data-progress=""
-            className="h-full rounded-full bg-red transition-[width] duration-[240ms] ease-out motion-reduce:transition-none"
-            style={{ width: `${total ? (count / total) * 100 : 0}%` }}
-          />
-        </div>
-      </div>
+      <DeckStrip
+        title={title}
+        counter={`${count} / ${total}`}
+        percent={total ? (count / total) * 100 : 0}
+      />
 
       {/* The clip reaches 16px (the gutter) past the cards so their shadow is not cut.
           The card underneath scales from its centre, so it stays hidden behind the top card
@@ -225,7 +213,7 @@ export default function SwipeDeck({
               style={style}
               className={cx(
                 "absolute inset-x-4 top-0 select-none",
-                story ? "bottom-3.5 compact:bottom-2.5" : atEnd ? "bottom-0" : "bottom-3.5 compact:bottom-2.5",
+                story || showNav ? "bottom-3.5 compact:bottom-2.5" : "bottom-0",
                 isTop ? "touch-pan-y" : "pointer-events-none",
               )}
               {...(isTop && {
@@ -245,7 +233,7 @@ export default function SwipeDeck({
               {story ? <StoryCard story={story} /> : (
                 <>
                   {endCard}
-                  {index > 0 && (
+                  {index > 0 && !showNav && (
                     <button
                       type="button"
                       onClick={() => go(-1)}
@@ -262,17 +250,17 @@ export default function SwipeDeck({
         })}
       </div>
 
-      {!atEnd && <div className="flex shrink-0 items-center justify-between gap-3 px-2 pt-1 compact:pt-0">
+      {showNav && <div className={deckNavClass}>
         <button
           type="button"
           onClick={() => go(-1)}
-          disabled={index === 0}
+          disabled={index === 0 || atEnd}
           aria-label="Previous story"
           className={circleButtonClass("back")}
         >
           <Chevron direction="back" />
         </button>
-        <span className="text-center font-sans text-[12.5px] font-medium text-muted">Swipe for the next story</span>
+        <span className={deckHintClass}>Swipe for the next story</span>
         <button
           type="button"
           onClick={() => go(1)}

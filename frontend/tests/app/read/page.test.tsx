@@ -1,11 +1,14 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import { axe } from "jest-axe";
 import { signIn } from "next-auth/react";
 
 import ReadPage, { dynamic } from "@/app/read/page";
+import { ERROR_SKELETON_MS } from "@/components/stories/DeckError";
 
 jest.mock("next-auth/react", () => ({ signIn: jest.fn() }));
+const mockRefresh = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh }) }));
 jest.mock("@/lib/reader", () => ({ getReader: async () => reader }));
 jest.mock("@/lib/analytics", () => ({ track: jest.fn() }));
 jest.mock("next/headers", () => ({ cookies: () => ({ get: () => cookieValue ? { value: cookieValue } : undefined }) }));
@@ -38,6 +41,7 @@ function respondWith(stories: object[]) {
 
 beforeEach(() => {
   global.fetch = fetchMock as typeof fetch;
+  mockRefresh.mockClear();
 });
 
 afterEach(() => {
@@ -47,10 +51,19 @@ afterEach(() => {
   reader = null;
   document.cookie = "saransh_guest=; Path=/; Max-Age=0";
   jest.restoreAllMocks();
+  jest.useRealTimers();
 });
 
 async function renderPage() {
   return render(await ReadPage());
+}
+
+/** The deck error shows the skeleton first; needs fake timers from before the render. */
+async function errorCard() {
+  await act(async () => {
+    jest.advanceTimersByTime(ERROR_SKELETON_MS);
+  });
+  return screen.getByRole("alert");
 }
 
 describe("ReadPage", () => {
@@ -86,13 +99,27 @@ describe("ReadPage", () => {
     expect(signIn).toHaveBeenCalledWith("google", { callbackUrl: "/read" });
   });
 
-  it("shows the guest end page when the API has no Stories", async () => {
+  it("says there are no stories yet when there were none from the start", async () => {
+    respondWith([]);
+    await renderPage();
+
+    const empty = screen.getByRole("status");
+    expect(empty.textContent).toContain("No stories to show yet");
+    expect(empty.textContent).toContain("New stories come in through the day. Check back in a little while.");
+    expect(empty.querySelector("button")).toBeNull();
+    expect(screen.getByText("0 stories")).toBeTruthy();
+    expect((document.querySelector("[data-progress]") as HTMLElement).style.width).toBe("0%");
+    expect(screen.queryByText("Swipe for the next story")).toBeNull();
+    expect(screen.queryByText("That's all the news for now.")).toBeNull();
+  });
+
+  it("shows the guest end page, not the empty card, once the guest has seen a story", async () => {
+    cookieValue = cookie([id(1)]);
     respondWith([]);
     await renderPage();
 
     expect(screen.getByText("That's all the news for now.")).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
+    expect(screen.queryByText("No stories to show yet")).toBeNull();
   });
 
   it.each([
@@ -102,19 +129,43 @@ describe("ReadPage", () => {
   ])("shows the deck error, not the end page, when the API %s", async (_, arrange) => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     jest.spyOn(console, "warn").mockImplementation(() => {});
+    jest.useFakeTimers();
     arrange();
     await renderPage();
 
-    expect(screen.getByRole("alert").textContent).toContain("Couldn't load stories");
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Loading today's stories");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((await errorCard()).textContent).toContain("Couldn't load stories");
     expect(screen.queryByText("That's all the news for now.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the skeleton at once while Try again reloads, then the error again if it still fails", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.useFakeTimers();
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 503 } as Response);
+    await renderPage();
+    await errorCard();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("status").textContent).toBe("Loading today's stories");
+    expect(screen.getByRole("status").parentElement!.className).not.toContain("reveal-late");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    expect(await errorCard()).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("deck error passes axe", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.useFakeTimers();
     fetchMock.mockResolvedValueOnce({ ok: false, status: 404 } as Response);
     const { container } = await renderPage();
+    await errorCard();
+    jest.useRealTimers();
 
     expect((await axe(container)).violations).toEqual([]);
   });
@@ -148,6 +199,13 @@ describe("ReadPage", () => {
   });
 
   it("passes axe on the guest end page", async () => {
+    cookieValue = cookie([id(1)]);
+    respondWith([]);
+    const { container } = await renderPage();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it("passes axe on the empty card", async () => {
     respondWith([]);
     const { container } = await renderPage();
     expect((await axe(container)).violations).toEqual([]);
@@ -227,12 +285,21 @@ describe("ReadPage for a signed-in reader", () => {
     expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
   });
 
+  it("says there are no stories yet when the reader has nothing at all to read today", async () => {
+    respond(deck({ state: "caught_up", cards: [], position: 1, read_today: 0 }));
+    await renderPage();
+
+    expect(screen.getByRole("status").textContent).toContain("No stories to show yet");
+    expect(screen.queryByRole("heading", { name: "You're all caught up" })).toBeNull();
+  });
+
   it("shows the deck error when the deck can't be loaded", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.useFakeTimers();
     respond(null);
     await renderPage();
 
-    expect(screen.getByRole("alert").textContent).toContain("Couldn't load stories");
+    expect((await errorCard()).textContent).toContain("Couldn't load stories");
   });
 
   it("carries today's Guest cards over once, then clears the cookie", async () => {

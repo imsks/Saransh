@@ -1,30 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
 
-import { BusyButton, buttonClass } from "@/components/ui";
+import DeckErrorCard from "./DeckErrorCard";
+import DeckFrame from "./DeckFrame";
+import DeckSkeleton from "./DeckSkeleton";
+import DeckTitle from "./DeckTitle";
 
-/** Shown when the deck can't load; Try again reloads the page (F2). */
+/** How long the skeleton shows before the error card, so a fast failure doesn't flicker. */
+export const ERROR_SKELETON_MS = 2000;
+
+/**
+ * The whole deck failed to load. The skeleton shows first, on the page load and on
+ * each Try again, then this card again if the request still fails.
+ */
 export default function DeckError() {
-  const [retrying, setRetrying] = useState(false);
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  const [holding, setHolding] = useState(true);
+
+  useEffect(() => {
+    if (!holding) return;
+    const timer = setTimeout(() => setHolding(false), ERROR_SKELETON_MS);
+    return () => clearTimeout(timer);
+  }, [holding]);
+
+  if (refreshing || holding) return <DeckSkeleton immediate />;
 
   return (
-    <div role="alert" className="mt-4 flex flex-col gap-3">
-      <p className="font-sans text-[17px] font-bold text-ink">Couldn&apos;t load stories</p>
-      <p className="font-sans text-[14px] leading-[1.55] text-muted">
-        Check your connection or try again.
-      </p>
-      <BusyButton
-        type="button"
-        busy={retrying}
-        onClick={() => {
-          setRetrying(true);
-          window.location.reload();
+    <DeckFrame title={<DeckTitle />} hint="Swipe for the next story">
+      <DeckErrorCard
+        onRetry={() => {
+          setHolding(true);
+          startRefresh(() => router.refresh());
         }}
-        className={buttonClass({ fullWidth: true })}
-      >
-        Try again
-      </BusyButton>
-    </div>
+      />
+    </DeckFrame>
   );
 }

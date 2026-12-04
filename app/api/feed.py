@@ -1,11 +1,10 @@
-from datetime import datetime, timezone
 from typing import List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.composer import ELIGIBLE_FOR, guest_cards
+from app.composer import FEED_POOL, guest_cards
 from app.db.database import get_db
 from app.db.repositories import stories as stories_repo
 from app.schemas.stories import StoryOut
@@ -36,8 +35,7 @@ def guest_feed(
     db: Session = Depends(get_db),
 ):
     """A Guest's cards: up to 6 minus the excluded count, newest first. Public."""
-    since = datetime.now(timezone.utc) - ELIGIBLE_FOR
     return guest_cards(
-        stories_repo.list_feed_stories(db, since=since),
+        stories_repo.list_feed_stories(db, limit=FEED_POOL),
         exclude=_story_ids(exclude),
     )
