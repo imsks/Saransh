@@ -20,6 +20,10 @@ export function readGuestCookie(value: string | undefined, now = new Date()): st
   }
 }
 
+export function clearGuestCookie(): void {
+  document.cookie = `${GUEST_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+}
+
 export function recordGuestStory(id: string, now = new Date()): void {
   if (!UUID.test(id)) return;
   const value = document.cookie.split("; ").find((cookie) => cookie.startsWith(`${GUEST_COOKIE}=`))

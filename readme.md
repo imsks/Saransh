@@ -13,12 +13,13 @@ stories and a privacy page.
 - Optional PostHog captures pageviews, clicks and the sign-in funnel under one
   ID per person (anonymous, then the User id). No session replay.
 - `/read` shows one card per screen from the 200 newest eligible stories.
-  A Guest gets up to 6 National and International stories a day. A signed-in
-  reader gets Editions from the Feed Mix, and each card shown is recorded so it
-  never comes back. `/stories` redirects there.
+  A Guest gets up to 6 National and International stories a day; at sign-in
+  they count toward the reader's day. A signed-in reader gets Editions from the
+  Feed Mix, and each card shown is recorded so it never comes back. `/stories`
+  redirects there.
 - Docker runs the API, frontend and PostgreSQL locally. Deployment uses Cloud Run and Vercel.
 
-The Edition wait, the day-done screen and the review pipeline are not built.
+The review pipeline is not built.
 The temporary [ingest routine prompt](docs/story-ingest-routine.md) publishes directly to
 the API without human review and may use publisher images.
 

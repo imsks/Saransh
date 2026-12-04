@@ -79,7 +79,7 @@ Someone reading the Saransh site, counted anonymously per browser. A Visitor is 
 _Avoid_: Session, traffic, audience
 
 **Guest**:
-A Visitor reading Stories in the app before signing in. A Guest sees 6 National and International Stories, counted toward the day's 50, then the sign-in wall. A Guest's progress carries over when they sign in. Planned.
+A Visitor reading Stories in the app before signing in. A Guest sees 6 National and International Stories, counted toward the day's 50, then the sign-in wall. A Guest's progress carries over when they sign in.
 _Avoid_: Anonymous user, trial user
 
 **User**:
