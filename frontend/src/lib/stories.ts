@@ -1,5 +1,5 @@
 import { OFFICIAL_SOURCE_DOMAINS, OFFICIAL_SOURCE_LABELS } from "@/constants/sources";
-import { TOPICS, type Story, type Topic } from "@/constants/stories";
+import { COMING_SOON_TOPICS, TOPICS, type Story, type Topic } from "@/constants/stories";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { logger } from "@/lib/logger";
 
@@ -27,15 +27,19 @@ const TOPIC_KEYWORDS: [Topic, string[]][] = [
   ["civic", ["civic", "road", "transport", "health", "hospital", "infrastructure"]],
 ];
 
-/** An exact topic key first, then a keyword match; civic by default. */
+/**
+ * An exact topic key first, then a word starting with a keyword ("transport" is
+ * not "sport"); civic by default.
+ */
 export function topicFor(category: string): Topic {
   const lowered = category.trim().toLowerCase();
 
   const exact = TOPICS.find((topic) => topic === lowered);
   if (exact) return exact;
 
+  const words = lowered.split(/[^a-z]+/);
   const match = TOPIC_KEYWORDS.find(([, keywords]) =>
-    keywords.some((k) => lowered.includes(k)),
+    keywords.some((k) => words.some((word) => word.startsWith(k))),
   );
   return match ? match[0] : "civic";
 }
@@ -96,4 +100,38 @@ export async function fetchGuestStories(exclude: string[] = []): Promise<Story[]
     logger.error({ err }, "stories.fetch_failed");
     return null;
   }
+}
+
+const STORY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The Story a shared link opens: any published one, whatever its age or Tier.
+ * `null` when there is none to show: a malformed, unknown or unpublished id, an
+ * Entertainment or Sports Story, or an API that can't be reached.
+ */
+export async function fetchSharedStory(id: string): Promise<Story | null> {
+  // Checked first, so the id can never reach another API path.
+  if (!STORY_ID.test(id)) return null;
+  try {
+    const response = await fetch(`${getApiBaseUrl({ forServer: true })}/stories/${id}`, {
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      if (response.status !== 404) logger.error({ status: response.status }, "story.fetch_failed");
+      return null;
+    }
+    const apiStory = (await response.json()) as ApiStory;
+    if (apiStory.status !== "published") return null;
+    const story = toStory(apiStory);
+    return COMING_SOON_TOPICS.includes(story.topic) ? null : story;
+  } catch (err) {
+    logger.error({ err }, "story.fetch_failed");
+    return null;
+  }
+}
+
+/** The Summary's first sentence, for a link preview; the whole Summary if it has no full stop. */
+export function firstSentence(text: string): string {
+  const trimmed = text.trim();
+  return trimmed.match(/^[\s\S]+?[.!?]["'’”)]*(?=\s|$)/)?.[0] ?? trimmed;
 }

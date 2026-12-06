@@ -1,7 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import SignInButton from "@/components/auth/SignInButton";
+import { buttonClass } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
+
+/** The deck header's action for a Guest. */
+export function HeaderSignIn() {
+  return <SignInButton location="header" className={buttonClass({ size: "compact" })} label="Sign in" />;
+}
 
 /**
  * One phone-width screen with no site navbar or footer; below 704px tall the page

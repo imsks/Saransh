@@ -23,7 +23,8 @@ export const SITE_TAGLINE = "No noise. Just news. With proof.";
 export const defaultDescription =
   "Saransh pulls directly from verified sources and gives you a concise, attributed summary of each story. No opinion. No algorithm. No forwarded videos.";
 
-const defaultImage = () => `${getSiteUrl()}/opengraph-image`;
+/** Used wherever a page has no image of its own, such as a Story without a photo. */
+export const defaultImage = () => `${getSiteUrl()}/opengraph-image`;
 
 export function buildDefaultOg(): Metadata["openGraph"] {
   return {

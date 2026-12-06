@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 
-import SignInButton from "@/components/auth/SignInButton";
 import ClearGuestCookie from "@/components/stories/ClearGuestCookie";
 import DeckEmpty from "@/components/stories/DeckEmpty";
 import DeckError from "@/components/stories/DeckError";
-import DeckScreen from "@/components/stories/DeckScreen";
+import DeckScreen, { HeaderSignIn } from "@/components/stories/DeckScreen";
 import GuestDeck from "@/components/stories/GuestDeck";
 import ReaderAvatar from "@/components/stories/ReaderAvatar";
 import ReaderDeck from "@/components/stories/ReaderDeck";
-import { buttonClass } from "@/components/ui";
 import { GUEST_DECK_SIZE } from "@/constants/stories";
 import { toDeck, type ApiDeck } from "@/lib/deck";
 import { GUEST_COOKIE, readGuestCookie } from "@/lib/guest";
@@ -95,15 +93,7 @@ async function guestScreen() {
   const stories = shown.length >= GUEST_DECK_SIZE ? [] : await fetchGuestStories(shown);
 
   return (
-    <DeckScreen
-      action={
-        <SignInButton
-          location="header"
-          className={buttonClass({ size: "compact" })}
-          label="Sign in"
-        />
-      }
-    >
+    <DeckScreen action={<HeaderSignIn />}>
       {stories === null ? (
         <DeckError />
       ) : stories.length === 0 && shown.length === 0 ? (
