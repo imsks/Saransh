@@ -64,6 +64,19 @@ describe("globals.css tokens", () => {
     );
   });
 
+  it("gives skeletons their own colours in both themes", () => {
+    expect(light.get("--skeleton")).toBe("#e2e0d8");
+    expect(light.get("--skeleton-shine")).toBe("#f3f2ee");
+    expect(dark.get("--skeleton")).toBe("#2a2824");
+    expect(dark.get("--skeleton-shine")).toBe("#34312c");
+  });
+
+  it("shimmers skeletons every 1.3s, keeps them still under reduced motion, and reveals them after 300ms", () => {
+    expect(css).toMatch(/\.skeleton \{[^}]*animation: skeleton 1\.3s linear infinite/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[^@]*\.skeleton \{\s*animation: none !important/);
+    expect(css).toMatch(/\.reveal-late \{\s*animation: reveal 0s 300ms both/);
+  });
+
   it("carries the v1.2 app tokens with the design-system values", () => {
     expect(light.get("--body")).toBe("#2d3139");
     expect(dark.get("--body")).toBe("#c9c6bf");

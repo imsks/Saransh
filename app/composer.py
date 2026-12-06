@@ -1,21 +1,21 @@
 """The Feed Mix: which cards a Guest or a reader gets next.
 
 Pure rules, no database, HTTP or analytics. The caller passes only eligible
-Stories (published, tiered, in a live Topic, from the last `ELIGIBLE_FOR`; for a
-reader, never shown to them); the same inputs always give the same cards.
+Stories (published, tiered, in a live Topic, among the newest `FEED_POOL` such
+Stories; for a reader, never shown to them); the same inputs always give the same cards.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Sequence
-from datetime import datetime, timedelta
+from datetime import datetime
 from itertools import accumulate
 from typing import Protocol, TypeVar
 from uuid import UUID
 
 from app.onboarding import INDIAN_STATES
 
-ELIGIBLE_FOR = timedelta(hours=24)
+FEED_POOL = 200
 EDITION_SIZES = (15, 15, 10, 10)
 DAILY_CARDS = sum(EDITION_SIZES)
 GUEST_CARDS = 6

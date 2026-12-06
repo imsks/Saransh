@@ -1,11 +1,14 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import { axe } from "jest-axe";
 import { signIn } from "next-auth/react";
 
 import ReadPage, { dynamic } from "@/app/read/page";
+import { ERROR_SKELETON_MS } from "@/components/stories/DeckError";
 
 jest.mock("next-auth/react", () => ({ signIn: jest.fn() }));
+const mockRefresh = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh }) }));
 jest.mock("@/lib/reader", () => ({ getReader: async () => reader }));
 jest.mock("@/lib/analytics", () => ({ track: jest.fn() }));
 jest.mock("next/headers", () => ({ cookies: () => ({ get: () => cookieValue ? { value: cookieValue } : undefined }) }));
@@ -14,8 +17,8 @@ const fetchMock = jest.fn() as jest.MockedFunction<typeof fetch>;
 let cookieValue: string | undefined;
 let reader: { id: string; name: string } | null = null;
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
-const cookie = (ids: string[]) => encodeURIComponent(JSON.stringify({
-  day: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10),
+const cookie = (ids: string[], daysAgo = 0) => encodeURIComponent(JSON.stringify({
+  day: new Date(Date.now() + 330 * 60_000 - daysAgo * 86_400_000).toISOString().slice(0, 10),
   ids,
 }));
 
@@ -38,6 +41,7 @@ function respondWith(stories: object[]) {
 
 beforeEach(() => {
   global.fetch = fetchMock as typeof fetch;
+  mockRefresh.mockClear();
 });
 
 afterEach(() => {
@@ -47,10 +51,19 @@ afterEach(() => {
   reader = null;
   document.cookie = "saransh_guest=; Path=/; Max-Age=0";
   jest.restoreAllMocks();
+  jest.useRealTimers();
 });
 
 async function renderPage() {
   return render(await ReadPage());
+}
+
+/** The deck error shows the skeleton first; needs fake timers from before the render. */
+async function errorCard() {
+  await act(async () => {
+    jest.advanceTimersByTime(ERROR_SKELETON_MS);
+  });
+  return screen.getByRole("alert");
 }
 
 describe("ReadPage", () => {
@@ -86,13 +99,27 @@ describe("ReadPage", () => {
     expect(signIn).toHaveBeenCalledWith("google", { callbackUrl: "/read" });
   });
 
-  it("shows the guest end page when the API has no Stories", async () => {
+  it("says there are no stories yet when there were none from the start", async () => {
+    respondWith([]);
+    await renderPage();
+
+    const empty = screen.getByRole("status");
+    expect(empty.textContent).toContain("No stories to show yet");
+    expect(empty.textContent).toContain("New stories come in through the day. Check back in a little while.");
+    expect(empty.querySelector("button")).toBeNull();
+    expect(screen.getByText("0 stories")).toBeTruthy();
+    expect((document.querySelector("[data-progress]") as HTMLElement).style.width).toBe("0%");
+    expect(screen.queryByText("Swipe for the next story")).toBeNull();
+    expect(screen.queryByText("That's all the news for now.")).toBeNull();
+  });
+
+  it("shows the guest end page, not the empty card, once the guest has seen a story", async () => {
+    cookieValue = cookie([id(1)]);
     respondWith([]);
     await renderPage();
 
     expect(screen.getByText("That's all the news for now.")).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
+    expect(screen.queryByText("No stories to show yet")).toBeNull();
   });
 
   it.each([
@@ -102,19 +129,43 @@ describe("ReadPage", () => {
   ])("shows the deck error, not the end page, when the API %s", async (_, arrange) => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     jest.spyOn(console, "warn").mockImplementation(() => {});
+    jest.useFakeTimers();
     arrange();
     await renderPage();
 
-    expect(screen.getByRole("alert").textContent).toContain("Couldn't load stories");
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Loading today's stories");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((await errorCard()).textContent).toContain("Couldn't load stories");
     expect(screen.queryByText("That's all the news for now.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the skeleton at once while Try again reloads, then the error again if it still fails", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.useFakeTimers();
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 503 } as Response);
+    await renderPage();
+    await errorCard();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("status").textContent).toBe("Loading today's stories");
+    expect(screen.getByRole("status").parentElement!.className).not.toContain("reveal-late");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    expect(await errorCard()).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("deck error passes axe", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.useFakeTimers();
     fetchMock.mockResolvedValueOnce({ ok: false, status: 404 } as Response);
     const { container } = await renderPage();
+    await errorCard();
+    jest.useRealTimers();
 
     expect((await axe(container)).violations).toEqual([]);
   });
@@ -148,6 +199,13 @@ describe("ReadPage", () => {
   });
 
   it("passes axe on the guest end page", async () => {
+    cookieValue = cookie([id(1)]);
+    respondWith([]);
+    const { container } = await renderPage();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it("passes axe on the empty card", async () => {
     respondWith([]);
     const { container } = await renderPage();
     expect((await axe(container)).violations).toEqual([]);
@@ -165,13 +223,28 @@ describe("ReadPage for a signed-in reader", () => {
     ...overrides,
   });
 
-  /** The page asks for the deck and the User together. */
-  function respond(deckResponse: object | null, me: object | null = { name: "Asha Rao" }) {
+  /** The page asks for the deck and the User together, after recording any Guest cards. */
+  function respond(
+    deckResponse: object | null,
+    me: object | null = { name: "Asha Rao" },
+    read: object | null = { read_today: 6 },
+  ) {
     fetchMock.mockImplementation(async (url) => {
-      const body = String(url).endsWith("/me/deck") ? deckResponse : me;
+      const path = String(url);
+      const body = path.endsWith("/me/deck") ? deckResponse : path.endsWith("/me/read") ? read : me;
       const ok = body !== null;
       return { ok, status: ok ? 200 : 503, json: async () => body ?? {} } as Response;
     });
+  }
+
+  const readCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/v1/me/read"));
+  const browserCookie = () => document.cookie.split("; ").find((c) => c.startsWith("saransh_guest="))
+    ?.slice("saransh_guest=".length);
+
+  /** The Guest cookie as the browser holds it and sends it to the server. */
+  function guestCookie(value: string) {
+    document.cookie = `saransh_guest=${value}; Path=/`;
+    cookieValue = value;
   }
 
   beforeEach(() => {
@@ -212,12 +285,83 @@ describe("ReadPage for a signed-in reader", () => {
     expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
   });
 
+  it("says there are no stories yet when the reader has nothing at all to read today", async () => {
+    respond(deck({ state: "caught_up", cards: [], position: 1, read_today: 0 }));
+    await renderPage();
+
+    expect(screen.getByRole("status").textContent).toContain("No stories to show yet");
+    expect(screen.queryByRole("heading", { name: "You're all caught up" })).toBeNull();
+  });
+
   it("shows the deck error when the deck can't be loaded", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.useFakeTimers();
     respond(null);
     await renderPage();
 
-    expect(screen.getByRole("alert").textContent).toContain("Couldn't load stories");
+    expect((await errorCard()).textContent).toContain("Couldn't load stories");
+  });
+
+  it("carries today's Guest cards over once, then clears the cookie", async () => {
+    const guestIds = Array.from({ length: 6 }, (_, i) => id(i + 1));
+    guestCookie(cookie(guestIds));
+    respond(deck());
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(1);
+    const [, init] = readCalls()[0];
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toMatchObject({ "X-User-Id": "google-1" });
+    expect(JSON.parse(String(init?.body))).toEqual({ story_ids: guestIds });
+    const order = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(order.findIndex((url) => url.endsWith("/me/read")))
+      .toBeLessThan(order.findIndex((url) => url.endsWith("/me/deck")));
+    expect(screen.getByText("7 / 15")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Seventh story" })).toBeTruthy();
+    expect(browserCookie()).toBeUndefined();
+
+    cleanup();
+    cookieValue = browserCookie();
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(1);
+  });
+
+  it("drops a Guest cookie from an earlier IST day without sending it", async () => {
+    guestCookie(cookie([id(1), id(2)], 1));
+    respond(deck({ position: 1, read_today: 0 }));
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(0);
+    expect(screen.getByText("1 / 15")).toBeTruthy();
+    expect(browserCookie()).toBeUndefined();
+  });
+
+  it("keeps the Guest cookie and still shows the deck when the call fails", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    const value = cookie([id(1), id(2), id(3)]);
+    guestCookie(value);
+    respond(deck({ position: 1, read_today: 0 }), { name: "Asha Rao" }, null);
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(1);
+    expect(screen.getByText("1 / 15")).toBeTruthy();
+    expect(browserCookie()).toBe(value);
+
+    cleanup();
+    respond(deck());
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(2);
+    expect(screen.getByText("7 / 15")).toBeTruthy();
+    expect(browserCookie()).toBeUndefined();
+  });
+
+  it("sends nothing when there is no Guest cookie", async () => {
+    respond(deck());
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(0);
   });
 
   it("passes axe", async () => {

@@ -34,6 +34,12 @@ def add(db_session):
     return _add
 
 
+@pytest.fixture()
+def small_pool(monkeypatch):
+    """A pool small enough to overflow."""
+    monkeypatch.setattr("app.api.feed.FEED_POOL", 10)
+
+
 def ids(response):
     assert response.status_code == 200
     return [story["id"] for story in response.json()]
@@ -67,11 +73,26 @@ def test_never_serves_an_ineligible_story(client, add, overrides):
     assert ids(client.get(URL)) == []
 
 
-def test_serves_only_the_last_24_hours(client, add):
-    recent = add(age=timedelta(hours=23, minutes=59))
-    add(age=timedelta(hours=24, minutes=1))
+def test_serves_an_old_story_while_it_is_among_the_newest(client, add):
+    old = add(age=timedelta(days=90))
 
-    assert ids(client.get(URL)) == [recent]
+    assert ids(client.get(URL)) == [old]
+
+
+def test_only_the_newest_eligible_stories_are_served(client, add, small_pool):
+    for minutes in range(1, 11):
+        add(age=timedelta(minutes=minutes), tier="state", state="Bihar")
+    add(age=timedelta(minutes=11))
+
+    assert ids(client.get(URL)) == []
+
+
+def test_ineligible_stories_take_no_places_among_the_newest(client, add, small_pool):
+    for minutes in range(1, 11):
+        add(age=timedelta(minutes=minutes), status="draft")
+    story = add(age=timedelta(minutes=11))
+
+    assert ids(client.get(URL)) == [story]
 
 
 def test_serves_at_most_six_newest_first(client, add):

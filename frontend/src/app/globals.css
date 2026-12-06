@@ -46,6 +46,8 @@
   --edge: #e2e0d8;
   --tint: #e8e6e0;
   --img-bg: #dad7cf;
+  --skeleton: #e2e0d8;
+  --skeleton-shine: #f3f2ee;
   --on-red: #ffffff;
   --scrim: rgba(15, 20, 25, 0.58);
   --on-scrim: #ffffff;
@@ -116,6 +118,8 @@
   --edge: #3a3730;
   --tint: #2a2824;
   --img-bg: #2a2824;
+  --skeleton: #2a2824;
+  --skeleton-shine: #34312c;
   /* White on the lifted dark red is only 3.9:1, so text on red goes dark. */
   --on-red: #191816;
   --scrim: rgba(0, 0, 0, 0.6);
@@ -266,6 +270,25 @@ body {
   }
 }
 
+@keyframes skeleton {
+  from {
+    background-position: -240px 0;
+  }
+  to {
+    background-position: 240px 0;
+  }
+}
+
+/* Hidden for the first 300ms, so a fast load never flashes a skeleton. */
+@keyframes reveal {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
 /* In the components layer so the per-line `[animation-delay:…]` utilities win. */
 @layer components {
   .splash-icon {
@@ -286,13 +309,25 @@ body {
   .splash-rise {
     animation: splash-rise 0.5s ease-out both;
   }
+
+  .skeleton {
+    background: linear-gradient(90deg, var(--skeleton) 0, var(--skeleton-shine) 50%, var(--skeleton) 100%);
+    background-size: 480px 100%;
+    border-radius: 8px;
+    animation: skeleton 1.3s linear infinite;
+  }
+
+  .reveal-late {
+    animation: reveal 0s 300ms both;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .splash-icon,
   .splash-lines path,
   .splash-dot,
-  .splash-rise {
+  .splash-rise,
+  .skeleton {
     animation: none !important;
     stroke-dasharray: none;
   }
@@ -322,6 +357,8 @@ body {
   --color-edge: var(--edge);
   --color-tint: var(--tint);
   --color-img-bg: var(--img-bg);
+  --color-skeleton: var(--skeleton);
+  --color-skeleton-shine: var(--skeleton-shine);
   --color-on-red: var(--on-red);
   --color-scrim: var(--scrim);
   --color-on-scrim: var(--on-scrim);
