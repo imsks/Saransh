@@ -7,7 +7,7 @@ import { ROUTES } from "@/lib/routes";
 
 /** The deck header's action for a Guest. */
 export function HeaderSignIn() {
-  return <SignInButton location="header" className={buttonClass({ size: "compact" })} label="Sign in" />;
+  return <SignInButton location="deck_header" className={buttonClass({ size: "compact" })} label="Sign in" />;
 }
 
 /**

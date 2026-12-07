@@ -43,6 +43,10 @@ demand (outside the first-load bundle) and sends events through the first-party
 automatically and session replay is off. The sign-in funnel is `$pageview /` →
 `sign_in_clicked` → `signed_in` → `onboarding_completed` → `$pageview /read`.
 On sign-in the anonymous ID is merged into the User's id, so one person is one ID.
+Guests also send `guest_card_viewed` and `guest_end_shown`, once per card and
+end page; sharing sends `share_clicked` and `shared_link_opened`. Reader cards
+fire no events: `read_events` records them. [Round-1 metrics](../docs/round-1-metrics.md)
+has the saved SQL and funnels for each success measure.
 Never send names, emails or other personal data, and never use events to
 personalize stories.
 

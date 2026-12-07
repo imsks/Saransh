@@ -78,6 +78,25 @@ describe("GuestDeck", () => {
     expect(within(top).getByRole("heading", { name: "Story 1" })).toBeTruthy();
   });
 
+  it("tracks each card and the end page once, not again after Back", () => {
+    instantMotion();
+    render(<GuestDeck stories={[story(5), story(6)]} shownCount={4} />);
+    const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+    press("Next story");
+    press("Previous story");
+    press("Next story");
+    press("Next story");
+    press("Previous story");
+    press("Next story");
+
+    expect(jest.mocked(track).mock.calls).toEqual([
+      ["guest_card_viewed", { position: 5, tier: undefined, topic: "civic" }],
+      ["guest_card_viewed", { position: 6, tier: undefined, topic: "civic" }],
+      ["guest_end_shown", { cards_seen: 6, reason: "limit" }],
+    ]);
+  });
+
   it("does not capture pointers from end-card controls", () => {
     instantMotion();
     jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
