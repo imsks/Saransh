@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 
+import DeckReport from "@/components/splash/DeckReport";
 import ClearGuestCookie from "@/components/stories/ClearGuestCookie";
 import DeckEmpty from "@/components/stories/DeckEmpty";
 import DeckError from "@/components/stories/DeckError";
@@ -76,6 +77,7 @@ async function readerScreen(userId: string, sessionName: string) {
 
   return (
     <DeckScreen action={<ReaderAvatar name={name ?? sessionName} />}>
+      <DeckReport failed={!deck} />
       {carriedOver && <ClearGuestCookie />}
       {!deck ? (
         <DeckError />
@@ -94,6 +96,7 @@ async function guestScreen() {
 
   return (
     <DeckScreen action={<HeaderSignIn />}>
+      <DeckReport failed={stories === null} />
       {stories === null ? (
         <DeckError />
       ) : stories.length === 0 && shown.length === 0 ? (

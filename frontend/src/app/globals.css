@@ -262,6 +262,32 @@ body {
   }
 }
 
+/* While `/read` loads: drawn, erased, drawn again. */
+@keyframes splash-redraw {
+  0%,
+  15% {
+    stroke-dashoffset: 0;
+  }
+  50%,
+  60% {
+    stroke-dashoffset: 90;
+  }
+  95%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes splash-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.4);
+  }
+}
+
 /* The whole splash leaving; timed inline from Splash.tsx's constants. */
 @keyframes splash-out {
   to {
@@ -308,6 +334,19 @@ body {
 
   .splash-rise {
     animation: splash-rise 0.5s ease-out both;
+  }
+
+  /* The intro, then a loop from 1.6s until the deck is in. */
+  .splash-waiting .splash-lines path {
+    animation:
+      splash-lines 0.7s ease-out 0.25s both,
+      splash-redraw 1.8s ease-in-out 1.6s infinite;
+  }
+
+  .splash-waiting .splash-dot {
+    animation:
+      splash-dot 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both,
+      splash-pulse 1.8s ease-in-out 1.6s infinite;
   }
 
   .skeleton {
