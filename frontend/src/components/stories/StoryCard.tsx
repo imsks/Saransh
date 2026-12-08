@@ -1,6 +1,7 @@
 import { ExternalLink, Icon, cardClass, cx, focusRingClass, pressTransitionClass } from "@/components/ui";
 import type { Story, Topic } from "@/constants/stories";
 
+import ShareButton from "./ShareButton";
 import StoryImage from "./StoryImage";
 import TimeAgo from "./TimeAgo";
 
@@ -72,8 +73,12 @@ export default function StoryCard({ story }: { story: Story }) {
           <span className={`text-[12px] font-bold leading-none ${topic.className}`}>
             {topic.name}
           </span>
-          {/* Kept free for the Share icon. */}
-          <span aria-hidden="true" data-share-slot="" className="w-11 shrink-0" />
+          {/* Only a real Story has a link to share; a landing sample keeps the slot empty. */}
+          {story.id ? (
+            <ShareButton id={story.id} headline={story.headline} />
+          ) : (
+            <span aria-hidden="true" data-share-slot="" className="w-11 shrink-0" />
+          )}
         </div>
 
         <h2 className="mb-2 mt-[6px] line-clamp-3 font-sans text-[22px] font-extrabold leading-[1.27] tracking-[-0.015em] text-ink compact:text-[20px]">

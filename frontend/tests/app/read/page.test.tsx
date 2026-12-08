@@ -17,8 +17,8 @@ const fetchMock = jest.fn() as jest.MockedFunction<typeof fetch>;
 let cookieValue: string | undefined;
 let reader: { id: string; name: string } | null = null;
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
-const cookie = (ids: string[]) => encodeURIComponent(JSON.stringify({
-  day: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10),
+const cookie = (ids: string[], daysAgo = 0) => encodeURIComponent(JSON.stringify({
+  day: new Date(Date.now() + 330 * 60_000 - daysAgo * 86_400_000).toISOString().slice(0, 10),
   ids,
 }));
 
@@ -223,13 +223,28 @@ describe("ReadPage for a signed-in reader", () => {
     ...overrides,
   });
 
-  /** The page asks for the deck and the User together. */
-  function respond(deckResponse: object | null, me: object | null = { name: "Asha Rao" }) {
+  /** The page asks for the deck and the User together, after recording any Guest cards. */
+  function respond(
+    deckResponse: object | null,
+    me: object | null = { name: "Asha Rao" },
+    read: object | null = { read_today: 6 },
+  ) {
     fetchMock.mockImplementation(async (url) => {
-      const body = String(url).endsWith("/me/deck") ? deckResponse : me;
+      const path = String(url);
+      const body = path.endsWith("/me/deck") ? deckResponse : path.endsWith("/me/read") ? read : me;
       const ok = body !== null;
       return { ok, status: ok ? 200 : 503, json: async () => body ?? {} } as Response;
     });
+  }
+
+  const readCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/v1/me/read"));
+  const browserCookie = () => document.cookie.split("; ").find((c) => c.startsWith("saransh_guest="))
+    ?.slice("saransh_guest=".length);
+
+  /** The Guest cookie as the browser holds it and sends it to the server. */
+  function guestCookie(value: string) {
+    document.cookie = `saransh_guest=${value}; Path=/`;
+    cookieValue = value;
   }
 
   beforeEach(() => {
@@ -285,6 +300,68 @@ describe("ReadPage for a signed-in reader", () => {
     await renderPage();
 
     expect((await errorCard()).textContent).toContain("Couldn't load stories");
+  });
+
+  it("carries today's Guest cards over once, then clears the cookie", async () => {
+    const guestIds = Array.from({ length: 6 }, (_, i) => id(i + 1));
+    guestCookie(cookie(guestIds));
+    respond(deck());
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(1);
+    const [, init] = readCalls()[0];
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toMatchObject({ "X-User-Id": "google-1" });
+    expect(JSON.parse(String(init?.body))).toEqual({ story_ids: guestIds });
+    const order = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(order.findIndex((url) => url.endsWith("/me/read")))
+      .toBeLessThan(order.findIndex((url) => url.endsWith("/me/deck")));
+    expect(screen.getByText("7 / 15")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Seventh story" })).toBeTruthy();
+    expect(browserCookie()).toBeUndefined();
+
+    cleanup();
+    cookieValue = browserCookie();
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(1);
+  });
+
+  it("drops a Guest cookie from an earlier IST day without sending it", async () => {
+    guestCookie(cookie([id(1), id(2)], 1));
+    respond(deck({ position: 1, read_today: 0 }));
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(0);
+    expect(screen.getByText("1 / 15")).toBeTruthy();
+    expect(browserCookie()).toBeUndefined();
+  });
+
+  it("keeps the Guest cookie and still shows the deck when the call fails", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    const value = cookie([id(1), id(2), id(3)]);
+    guestCookie(value);
+    respond(deck({ position: 1, read_today: 0 }), { name: "Asha Rao" }, null);
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(1);
+    expect(screen.getByText("1 / 15")).toBeTruthy();
+    expect(browserCookie()).toBe(value);
+
+    cleanup();
+    respond(deck());
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(2);
+    expect(screen.getByText("7 / 15")).toBeTruthy();
+    expect(browserCookie()).toBeUndefined();
+  });
+
+  it("sends nothing when there is no Guest cookie", async () => {
+    respond(deck());
+    await renderPage();
+
+    expect(readCalls()).toHaveLength(0);
   });
 
   it("passes axe", async () => {

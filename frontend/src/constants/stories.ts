@@ -10,6 +10,9 @@ export const TOPICS = [
 
 export type Topic = (typeof TOPICS)[number];
 
+/** Left out of every feed and shared link until they launch. */
+export const COMING_SOON_TOPICS: readonly Topic[] = ["entertainment", "sports"];
+
 export interface Story {
   /** Absent on the landing page's illustrative cards. */
   id?: string;

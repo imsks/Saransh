@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 
-import SignInButton from "@/components/auth/SignInButton";
+import DeckReport from "@/components/splash/DeckReport";
+import ClearGuestCookie from "@/components/stories/ClearGuestCookie";
 import DeckEmpty from "@/components/stories/DeckEmpty";
 import DeckError from "@/components/stories/DeckError";
-import DeckScreen from "@/components/stories/DeckScreen";
+import DeckScreen, { HeaderSignIn } from "@/components/stories/DeckScreen";
 import GuestDeck from "@/components/stories/GuestDeck";
 import ReaderAvatar from "@/components/stories/ReaderAvatar";
 import ReaderDeck from "@/components/stories/ReaderDeck";
-import { buttonClass } from "@/components/ui";
 import { GUEST_DECK_SIZE } from "@/constants/stories";
 import { toDeck, type ApiDeck } from "@/lib/deck";
 import { GUEST_COOKIE, readGuestCookie } from "@/lib/guest";
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   description: "Today's short, sourced news stories from India.",
 };
 
-/** Rendered per request: the feed covers the last 24 hours. */
+/** Rendered per request: the feed follows newly ingested stories. */
 export const dynamic = "force-dynamic";
 
 /** `null` when it can't be loaded, so the page shows the deck error. */
@@ -45,14 +45,43 @@ async function fetchName(userId: string) {
   }
 }
 
+/**
+ * Records today's Guest cards for the User, so the deck continues after them.
+ * `true` when the cookie can go: the ids are recorded, or none are from today.
+ * A failure keeps the cookie for the next `/read` and never blocks the deck.
+ */
+async function carryOverGuest(userId: string) {
+  const cookie = cookies().get(GUEST_COOKIE)?.value;
+  if (!cookie) return false;
+  const ids = readGuestCookie(cookie);
+  if (ids.length === 0) return true;
+  try {
+    await backend("/me/read", {
+      method: "POST",
+      userId,
+      body: JSON.stringify({ story_ids: ids }),
+    });
+    return true;
+  } catch (err) {
+    logger.warn({ err }, "deck.guest_carry_over_failed");
+    return false;
+  }
+}
+
 async function readerScreen(userId: string, sessionName: string) {
-  const [deck, name] = await Promise.all([fetchReaderDeck(userId), fetchName(userId)]);
+  // The name never fails, so it loads while the Guest cards are recorded.
+  const pendingName = fetchName(userId);
+  // Recorded first, or the deck would offer the Guest cards again.
+  const carriedOver = await carryOverGuest(userId);
+  const [deck, name] = await Promise.all([fetchReaderDeck(userId), pendingName]);
 
   return (
     <DeckScreen action={<ReaderAvatar name={name ?? sessionName} />}>
+      <DeckReport failed={!deck} />
+      {carriedOver && <ClearGuestCookie />}
       {!deck ? (
         <DeckError />
-      ) : deck.caughtUp && deck.readToday === 0 ? (
+      ) : deck.status === "caught_up" && deck.readToday === 0 ? (
         <DeckEmpty />
       ) : (
         <ReaderDeck initial={deck} />
@@ -66,15 +95,8 @@ async function guestScreen() {
   const stories = shown.length >= GUEST_DECK_SIZE ? [] : await fetchGuestStories(shown);
 
   return (
-    <DeckScreen
-      action={
-        <SignInButton
-          location="header"
-          className={buttonClass({ size: "compact" })}
-          label="Sign in"
-        />
-      }
-    >
+    <DeckScreen action={<HeaderSignIn />}>
+      <DeckReport failed={stories === null} />
       {stories === null ? (
         <DeckError />
       ) : stories.length === 0 && shown.length === 0 ? (

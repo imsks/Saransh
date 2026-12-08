@@ -7,25 +7,13 @@ import { DECK_API, MAX_READ_BATCH, toDeck, type ApiDeck, type ReaderDeckState } 
 
 import DeckTitle from "./DeckTitle";
 import DeckErrorCard from "./DeckErrorCard";
-import EndCard, { EndCardBadge } from "./EndCard";
+import { readerEndCard } from "./ReaderEndCards";
 import SwipeDeck from "./SwipeDeck";
 
-const caughtUpCard = (
-  <EndCard
-    icon={
-      <EndCardBadge>
-        <path d="M20 6 9 17l-5-5" />
-      </EndCardBadge>
-    }
-    headline="You're all caught up"
-    body="No more stories right now. New ones arrive through the day."
-  />
-);
-
 /**
- * What the deck holds after a reload: the same Edition grows, so Back still reaches
- * its earlier cards; a new Edition replaces it. `null` when the reload brought
- * nothing new, which happens while shown cards are still unrecorded.
+ * What the deck holds after a reload: the same Edition grows (or ends), so Back
+ * still reaches its earlier cards; a new Edition replaces it. `null` when the
+ * reload brought nothing new, which happens while shown cards are still unrecorded.
  */
 function merge(
   held: ReaderDeckState,
@@ -33,9 +21,9 @@ function merge(
   seen: ReadonlySet<string>,
 ): ReaderDeckState | null {
   const stories = next.stories.filter((story) => !seen.has(story.id!));
-  if (!next.caughtUp && stories.length === 0) return null;
+  if (next.status === "reading" && stories.length === 0) return null;
   if (next.edition === held.edition) {
-    return { ...held, caughtUp: next.caughtUp, stories: [...held.stories, ...stories] };
+    return { ...next, position: held.position, stories: [...held.stories, ...stories] };
   }
   return { ...next, stories };
 }
@@ -43,6 +31,8 @@ function merge(
 /** A signed-in reader's current Edition. */
 export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
   const [deck, setDeck] = useState(initial);
+  /** Bumped when a wait ends, so the next Edition or day starts afresh. */
+  const [opening, setOpening] = useState(0);
   /** The last reload failed: the error card stands in for the next story. */
   const [failed, setFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -106,24 +96,33 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
     setRetrying(false);
   };
 
+  /** When a countdown ends; a server still saying "wait" leaves the deck as it is. */
+  const { status, edition, opensAt } = deck;
+  const reopen = useCallback(async () => {
+    try {
+      const response = await fetch(DECK_API.deck, { cache: "no-store" });
+      if (!response.ok) return;
+      const next = toDeck((await response.json()) as ApiDeck);
+      if (next.status === status && next.edition === edition && next.opensAt === opensAt) return;
+      setOpening((n) => n + 1);
+      setDeck(next);
+    } catch {
+      // Offline: the countdown asks again.
+    }
+  }, [status, edition, opensAt]);
+
   return (
     <SwipeDeck
       // A new Edition starts at its first card, with nothing behind it.
-      key={deck.edition}
+      key={`${opening}:${deck.edition}`}
       stories={deck.stories}
       title={<DeckTitle />}
       total={deck.editionSize}
       initialCount={deck.position - 1}
-      endCard={
-        failed ? (
-          <DeckErrorCard busy={retrying} onRetry={retry} />
-        ) : deck.caughtUp ? (
-          caughtUpCard
-        ) : undefined
-      }
+      endCard={failed ? <DeckErrorCard busy={retrying} onRetry={retry} /> : readerEndCard(deck, reopen)}
       endNav={failed ? "disabled" : "hidden"}
       onStoryShown={onStoryShown}
-      onPastEnd={deck.caughtUp || failed ? undefined : loadMore}
+      onPastEnd={deck.status === "reading" && !failed ? loadMore : undefined}
     />
   );
 }

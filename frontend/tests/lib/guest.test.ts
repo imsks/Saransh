@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "@jest/globals";
 
-import { readGuestCookie, recordGuestStory } from "@/lib/guest";
+import { clearGuestCookie, readGuestCookie, recordGuestStory } from "@/lib/guest";
 
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const beforeMidnight = new Date("2026-11-29T18:29:00Z");
@@ -23,6 +23,13 @@ describe("guest cookie", () => {
     expect(readGuestCookie(value(), afterMidnight)).toEqual([]);
     recordGuestStory(id(3), afterMidnight);
     expect(readGuestCookie(value(), afterMidnight)).toEqual([id(3)]);
+  });
+
+  it("clears the cookie", () => {
+    recordGuestStory(id(1));
+    expect(value()).toBeDefined();
+    clearGuestCookie();
+    expect(value()).toBeUndefined();
   });
 
   it("ignores malformed data and limits validated unique IDs", () => {
