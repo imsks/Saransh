@@ -31,6 +31,10 @@ Sign-in returns to `/read`. `/onboarding` shows only the questions FastAPI lists
 in `missing_fields` (a name or state the shared User row lacks, and Saransh's
 topics once). The server action saves just those answers to FastAPI; [middleware.ts](src/middleware.ts) sends signed-in readers who have not
 completed setup to `/onboarding`, while guests can read `/read` freely.
+After saving, the form refreshes the session and opens `/read` with a full page
+load only once the session says onboarded, so middleware never reads a stale
+cookie or reuses a prefetched redirect. A User whose answers are saved but whose
+session is stale sees "Your edition is ready" with one button, never a redirect loop.
 
 ## Analytics
 

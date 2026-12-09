@@ -47,7 +47,7 @@ Geography only: the Indian state or union territory a State-tier Story is about,
 _Avoid_: Region, place, location
 
 **Topic**:
-The one primary subject of a Story: Politics, Civic, Education, Business & Economy or Crime. Entertainment and Sports are "coming soon": a User can register interest, and their Stories are left out of the feed. Topic is shown as a text label, never by colour alone. Today the code stores a free-text `category`; the fixed list is planned.
+The one primary subject of a Story: Politics, Civic, Education, Business & Economy or Crime. Entertainment and Sports are "coming soon": Onboarding shows them but they cannot be chosen yet, and their Stories are left out of the feed. Topic is shown as a text label, never by colour alone. Today the code stores a free-text `category`; the fixed list is planned.
 _Avoid_: Category, tag, section
 
 ### Lifecycle Terms
@@ -87,7 +87,7 @@ A person who has signed in with Google and therefore has a durable identity Sara
 _Avoid_: Account, member, subscriber, profile
 
 **Onboarding**:
-The questions Saransh asks a User, right after sign-in, about what the shared `users` row is missing: a name (when Google gave none) and a State (when absent or not one Saransh offers), both required when asked; and, once, up to 3 Topics (optional) plus interest in the coming-soon Topics. A name or State already on the row is never asked for or overwritten. English only for now, no username step and no district question. Saransh is onboarded when nothing is missing (`saransh_onboarded_at` is set); Rajniti's `onboarding_completed` flag is never read or written.
+The questions Saransh asks a User, right after sign-in, about what the shared `users` row is missing: a name (when Google gave none) and a State (when absent or not one Saransh offers), both required when asked; and, once, up to 3 Topics (optional); the coming-soon Topics are shown but cannot be chosen. A name or State already on the row is never asked for or overwritten. English only for now, no username step and no district question. Saransh is onboarded when nothing is missing (`saransh_onboarded_at` is set); Rajniti's `onboarding_completed` flag is never read or written.
 _Avoid_: Signup, registration, setup, profile completion, wizard
 
 **Edition**:

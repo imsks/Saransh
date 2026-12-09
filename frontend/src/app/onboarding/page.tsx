@@ -17,13 +17,18 @@ export default async function OnboardingPage() {
   const session = await getServerSession(authOptions);
   if (!session || session.expired || !session.user.id) redirect(ROUTES.home);
   const me = await backend<Me>("/me", { userId: session.user.id });
-  if (me.onboarded) redirect(ROUTES.read);
+  if (me.onboarded && session.user.onboarded) redirect(ROUTES.read);
+  // Saved, but this browser's sign-in still says otherwise (its refresh failed): a
+  // redirect would bounce straight back here, so the form only refreshes it and opens /read.
+  const resuming = me.onboarded;
 
   return (
     <PageShell className="mx-auto max-w-[496px] px-5 py-10">
-      <h1 className="mb-2 font-serif text-[28px] font-semibold tracking-[-0.02em] text-ink">Set up your edition</h1>
+      <h1 className="mb-2 font-serif text-[28px] font-semibold tracking-[-0.02em] text-ink">
+        {resuming ? "Your edition is ready" : "Set up your edition"}
+      </h1>
       <p className="mb-8 font-sans text-[14px] leading-[1.7] text-muted">
-        A few details for your edition.
+        {resuming ? "Your details are saved." : "A few details for your edition."}
       </p>
       <OnboardingForm missingFields={me.missing_fields} />
     </PageShell>

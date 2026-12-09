@@ -2,13 +2,14 @@
 
 import { Field, Input } from "@sutra_ui/ui";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { submitOnboarding } from "@/app/onboarding/actions";
+import SignInButton from "@/components/auth/SignInButton";
 import { BusyButton, buttonClass, cx, pressTransitionClass } from "@/components/ui";
 import { COMING_SOON_INTERESTS, STATES, TOPICS } from "@/constants/onboarding";
 import { track } from "@/lib/analytics";
+import { reloadTo } from "@/lib/navigation";
 import { ROUTES } from "@/lib/routes";
 import type { OnboardingField } from "@/lib/server-api";
 
@@ -18,7 +19,15 @@ const chipClass = cx(
   "inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 font-sans text-[14px] font-medium text-ink motion-safe:active:scale-[0.96] has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-red",
 );
 
+/** Coming-soon Topics can't be chosen yet: a dashed, muted label, never a control. */
+const soonPillClass =
+  "inline-flex min-h-11 cursor-not-allowed select-none items-center rounded-full border border-dashed border-line px-4 font-sans text-[14px] font-medium text-muted";
+
 const TOPIC_LIMIT = 3;
+const SIGN_IN_AGAIN = "Please sign in again.";
+const GENERIC_ERROR = "Something went wrong. Please try again.";
+const NOT_REFRESHED =
+  "Your edition was saved, but your session could not be refreshed. Please try again.";
 
 const toggle = (list: string[], value: string, on: boolean) =>
   on ? [...list, value] : list.filter((item) => item !== value);
@@ -29,7 +38,6 @@ export default function OnboardingForm({
   missingFields: OnboardingField[];
 }) {
   const { update, status } = useSession();
-  const router = useRouter();
   const askName = missingFields.includes("name");
   const askState = missingFields.includes("state");
   const askTopics = missingFields.includes("topics");
@@ -37,18 +45,53 @@ export default function OnboardingForm({
   const [state, setState] = useState("");
   const [stateSearch, setStateSearch] = useState("");
   const [topics, setTopics] = useState<string[]>([]);
-  const [interests, setInterests] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  // A retry after a failed session refresh must not save, or count, the answers twice.
+  const saved = useRef(missingFields.length === 0);
+  const signedOut = status === "unauthenticated";
   const filteredStates = STATES.filter((option) =>
     option.toLocaleLowerCase().includes(stateSearch.trim().toLocaleLowerCase()),
   );
+
+  function chooseState(option: string) {
+    setState(option);
+    setStateSearch("");
+  }
+
+  /** Enter in the search picks the only match; it never submits a half-filled form. */
+  function handleSearchKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (filteredStates.length === 1) chooseState(filteredStates[0]);
+  }
+
+  /** The error to show, or "" once the answers are saved and the session says onboarded. */
+  async function save(): Promise<string> {
+    if (!saved.current) {
+      const result = await submitOnboarding({
+        ...(askName ? { name: name.trim() } : {}),
+        ...(askState ? { state } : {}),
+        ...(askTopics ? { topics } : {}),
+      });
+      if (result.error) return result.error;
+      saved.current = true;
+      track("onboarding_completed", {
+        name_asked: askName,
+        state_asked: askState,
+        topic_count: topics.length,
+      });
+    }
+    // Middleware reads the sign-in cookie: until it says onboarded, /read sends the reader back here.
+    const session = await update({});
+    return session?.user.onboarded ? "" : NOT_REFRESHED;
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError("");
     if (status !== "authenticated") {
-      setError("Please sign in again.");
+      setError(SIGN_IN_AGAIN);
       return;
     }
     if (askName && !name.trim()) {
@@ -61,34 +104,17 @@ export default function OnboardingForm({
     }
 
     setSaving(true);
-    try {
-      const result = await submitOnboarding({
-        ...(askName ? { name: name.trim() } : {}),
-        ...(askState ? { state } : {}),
-        ...(askTopics ? { topics, coming_soon_interests: interests } : {}),
-      });
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-
-      track("onboarding_completed", {
-        name_asked: askName,
-        state_asked: askState,
-        topic_count: topics.length,
-      });
-      const session = await update({});
-      if (!session) {
-        setError("Your edition was saved, but your session could not be refreshed. Please try again.");
-        return;
-      }
-      router.replace(ROUTES.read);
-    } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
+    const failure = await save().catch(() => GENERIC_ERROR);
+    if (failure) {
+      setError(failure);
       setSaving(false);
+      return;
     }
+    // A full load, so a prefetched redirect from before onboarding can't bring the reader back.
+    reloadTo(ROUTES.read);
   }
+
+  const message = error || (signedOut ? SIGN_IN_AGAIN : "");
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -116,8 +142,14 @@ export default function OnboardingForm({
               placeholder="Search states"
               value={stateSearch}
               onChange={(event) => setStateSearch(event.target.value)}
+              onKeyDown={handleSearchKey}
             />
           </Field>
+          {filteredStates.length === 0 && (
+            <p role="status" className="font-sans text-[13px] text-muted">
+              No state matches &ldquo;{stateSearch.trim()}&rdquo;.
+            </p>
+          )}
           <div
             role="radiogroup"
             aria-label="State"
@@ -132,10 +164,7 @@ export default function OnboardingForm({
                   className="sr-only"
                   value={option}
                   checked={state === option}
-                  onChange={() => {
-                    setState(option);
-                    setStateSearch("");
-                  }}
+                  onChange={() => chooseState(option)}
                 />
                 {option}
               </label>
@@ -170,39 +199,41 @@ export default function OnboardingForm({
               </label>
             ))}
           </div>
-          <p className="font-sans text-[13px] text-muted">Coming soon</p>
-          <div className="flex flex-wrap gap-2">
+          <p id="coming-soon" className="font-sans text-[13px] text-muted">
+            Coming soon
+          </p>
+          <ul aria-labelledby="coming-soon" className="flex flex-wrap gap-2">
             {COMING_SOON_INTERESTS.map((interest) => (
-              <label key={interest.value} className={chipClass}>
-                <input
-                  type="checkbox"
-                  className="sr-only"
-                  checked={interests.includes(interest.value)}
-                  onChange={(event) =>
-                    setInterests((current) => toggle(current, interest.value, event.target.checked))
-                  }
-                />
+              <li key={interest.value} className={soonPillClass}>
                 {interest.label}
-                <span className="ml-2 text-[11px] text-muted">Soon</span>
-              </label>
+                <span className="ml-2 text-[11px]">Soon</span>
+              </li>
             ))}
-          </div>
+          </ul>
         </fieldset>
       )}
 
-      {error && (
+      {message && (
         <p role="alert" className="font-sans text-[13px] text-red">
-          {error}
+          {message}
         </p>
       )}
-      <BusyButton
-        type="submit"
-        busy={saving}
-        disabled={status !== "authenticated"}
-        className={buttonClass({ variant: "action", fullWidth: true })}
-      >
-        Read today&apos;s edition
-      </BusyButton>
+      {signedOut ? (
+        <SignInButton
+          location="onboarding"
+          className={buttonClass({ variant: "action", fullWidth: true })}
+          label="Sign in again"
+        />
+      ) : (
+        <BusyButton
+          type="submit"
+          busy={saving}
+          disabled={status !== "authenticated"}
+          className={buttonClass({ variant: "action", fullWidth: true })}
+        >
+          Read today&apos;s edition
+        </BusyButton>
+      )}
     </form>
   );
 }

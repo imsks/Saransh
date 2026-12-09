@@ -8,7 +8,7 @@ import { track } from "@/lib/analytics";
 import { ROUTES } from "@/lib/routes";
 
 interface SignInButtonProps {
-  location: "navbar" | "deck_header" | "hero" | "bottom_cta" | "guest_end";
+  location: "navbar" | "deck_header" | "hero" | "bottom_cta" | "guest_end" | "onboarding";
   className: string;
   label?: string;
 }
