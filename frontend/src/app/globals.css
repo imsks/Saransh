@@ -202,6 +202,12 @@ body {
     font-family: var(--font-fraunces), Georgia, serif;
     font-optical-sizing: auto;
   }
+
+  /* Tailwind v4's preflight leaves buttons on the default arrow; anything tappable points. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

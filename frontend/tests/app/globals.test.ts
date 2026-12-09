@@ -139,4 +139,11 @@ describe("globals.css tokens", () => {
     const unlayered = css.replace(/@layer base\s*\{[\s\S]*?\n\}/g, "");
     expect(unlayered).not.toMatch(/\bh1\s*,/);
   });
+
+  it("points at every enabled button, in the base layer so cursor utilities still win", () => {
+    const base = css.match(/@layer base\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(base).toMatch(
+      /button:not\(:disabled\),\s*\[role="button"\]:not\(\[aria-disabled="true"\]\)\s*\{\s*cursor: pointer;/,
+    );
+  });
 });

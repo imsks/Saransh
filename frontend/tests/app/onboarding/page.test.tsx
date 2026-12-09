@@ -20,7 +20,7 @@ jest.mock("@/components/layout", () => ({
 jest.mock("@/components/onboarding/OnboardingForm", () => ({
   __esModule: true,
   default: ({ missingFields }: { missingFields: string[] }) => (
-    <p>{missingFields.join(", ")}</p>
+    <p data-testid="form">{missingFields.join(", ")}</p>
   ),
 }));
 
@@ -63,11 +63,23 @@ describe("OnboardingPage", () => {
   });
 
   it("sends an already onboarded User to stories", async () => {
-    mockedSession.mockResolvedValueOnce({ user: { id: "google-1" } } as never);
-    mockedBackend.mockResolvedValueOnce({ onboarded: true });
+    mockedSession.mockResolvedValueOnce({ user: { id: "google-1", onboarded: true } } as never);
+    mockedBackend.mockResolvedValueOnce({ missing_fields: [], onboarded: true });
 
     await expect(OnboardingPage()).rejects.toThrow("NEXT_REDIRECT");
 
     expect(redirect).toHaveBeenCalledWith("/read");
+  });
+
+  it("offers to open the edition, not a redirect loop, when only the sign-in is stale", async () => {
+    mockedSession.mockResolvedValueOnce({ user: { id: "google-1", onboarded: false } } as never);
+    mockedBackend.mockResolvedValueOnce({ missing_fields: [], onboarded: true });
+
+    render(await OnboardingPage());
+
+    expect(redirect).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your edition is ready");
+    expect(screen.getByText("Your details are saved.")).toBeTruthy();
+    expect(screen.getByTestId("form").textContent).toBe("");
   });
 });
