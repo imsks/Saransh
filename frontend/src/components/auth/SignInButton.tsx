@@ -13,10 +13,7 @@ interface SignInButtonProps {
   label?: string;
 }
 
-/**
- * Busy until the browser leaves for Google. Every sign-in returns to the deck;
- * middleware sends a User who has not completed setup on to onboarding.
- */
+/** Busy until the browser leaves for Google. Every sign-in returns to the deck. */
 export default function SignInButton({
   location,
   className,

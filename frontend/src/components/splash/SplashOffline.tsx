@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { BusyButton, buttonClass } from "@/components/ui";
+import { track } from "@/lib/analytics";
 
 export default function SplashOffline({ onRetry }: { onRetry: () => void }) {
   const [retrying, setRetrying] = useState(false);
+
+  // The same screen covers a deck that failed to load while online.
+  useEffect(() => track("offline_shown", { reason: navigator.onLine ? "load_failed" : "offline" }), []);
 
   return (
     <div
@@ -20,6 +24,7 @@ export default function SplashOffline({ onRetry }: { onRetry: () => void }) {
         type="button"
         busy={retrying}
         onClick={() => {
+          track("offline_retry_clicked");
           setRetrying(true);
           onRetry();
         }}

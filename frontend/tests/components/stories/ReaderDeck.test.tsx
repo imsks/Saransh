@@ -6,6 +6,9 @@ import ReaderDeck from "@/components/stories/ReaderDeck";
 import { toDeck, type ApiDeck } from "@/lib/deck";
 import type { ApiStory } from "@/lib/stories";
 
+// Keeps the real SDK, which a PostHog key in .env would start, out of the timers.
+jest.mock("@/lib/analytics", () => ({ track: jest.fn() }));
+
 const story = (n: number): ApiStory => ({
   id: `id-${n}`,
   title_en: `Story ${n}`,

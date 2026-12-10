@@ -5,7 +5,7 @@ import { signOut, useSession } from "next-auth/react";
 
 import SignInButton from "@/components/auth/SignInButton";
 import { buttonClass, navLinkClass } from "@/components/ui";
-import { forgetUser } from "@/lib/analytics";
+import { forgetUser, track } from "@/lib/analytics";
 import { ROUTES } from "@/lib/routes";
 
 export default function AccountButton() {
@@ -33,6 +33,8 @@ export default function AccountButton() {
         type="button"
         className={navLinkClass}
         onClick={() => {
+          // Before forgetting, so it is counted against this User.
+          track("signed_out");
           forgetUser();
           void signOut({ callbackUrl: ROUTES.home });
         }}

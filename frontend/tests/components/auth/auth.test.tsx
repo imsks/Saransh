@@ -85,7 +85,7 @@ describe("AccountButton", () => {
 
   it("shows who is signed in and signs out without leaving their analytics ID", () => {
     mockedSession.mockReturnValue({
-      data: { user: { id: "google-1", name: "Priya Sharma", onboarded: true, isNewUser: false }, expires: "" },
+      data: { user: { id: "google-1", name: "Priya Sharma", isNewUser: false }, expires: "" },
       status: "authenticated",
       update: jest.fn(),
     } as never);
@@ -115,7 +115,7 @@ describe("AccountButton", () => {
 describe("AuthProvider", () => {
   it("signs out an expired session and forgets the analytics ID, without identifying it", () => {
     mockedSession.mockReturnValue({
-      data: { expired: true, user: { id: "", onboarded: false, isNewUser: false }, expires: "" },
+      data: { expired: true, user: { id: "", isNewUser: false }, expires: "" },
       status: "authenticated",
       update: jest.fn(),
     } as never);
@@ -128,7 +128,7 @@ describe("AuthProvider", () => {
 
   it("identifies a live session and leaves it signed in", () => {
     mockedSession.mockReturnValue({
-      data: { user: { id: "google-1", onboarded: true, isNewUser: false }, expires: "" },
+      data: { user: { id: "google-1", isNewUser: false }, expires: "" },
       status: "authenticated",
       update: jest.fn(),
     } as never);
