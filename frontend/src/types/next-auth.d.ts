@@ -7,7 +7,6 @@ declare module "next-auth" {
     expired?: boolean;
     user: {
       id: string;
-      onboarded: boolean;
       isNewUser: boolean;
       name?: string | null;
       email?: string | null;
@@ -19,7 +18,6 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     userId?: string;
-    onboarded?: boolean;
     isNewUser?: boolean;
     /** Epoch ms of the Google sign-in; never changed by renewals. */
     signedInAt?: number;
