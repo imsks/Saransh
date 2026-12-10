@@ -1,13 +1,22 @@
 import type { PostHog } from "posthog-js";
 
-type FunnelEvent =
+type AnalyticsEvent =
   | "sign_in_clicked"
   | "signed_in"
-  | "onboarding_completed"
   | "guest_card_viewed"
   | "guest_end_shown"
   | "share_clicked"
-  | "shared_link_opened";
+  | "shared_link_opened"
+  | "reader_card_viewed"
+  | "reader_end_shown"
+  | "source_clicked"
+  | "deck_empty_shown"
+  | "deck_error_shown"
+  | "deck_retry_clicked"
+  | "offline_shown"
+  | "offline_retry_clicked"
+  | "signed_out"
+  | "session_expired";
 
 // Imported on demand so the ~100 kB SDK stays out of every page's first load.
 const loadPosthog = () => import("posthog-js").then((module) => module.default);
@@ -42,7 +51,7 @@ function whenReady(run: (posthog: PostHog) => void) {
     .catch(() => undefined);
 }
 
-export function track(event: FunnelEvent, properties: Record<string, unknown>) {
+export function track(event: AnalyticsEvent, properties: Record<string, unknown> = {}) {
   whenReady((posthog) => posthog.capture(event, properties));
 }
 

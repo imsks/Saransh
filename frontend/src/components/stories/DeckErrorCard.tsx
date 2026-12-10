@@ -1,8 +1,15 @@
+"use client";
+
+import { useEffect } from "react";
+
 import { BusyButton, buttonClass } from "@/components/ui";
+import { track } from "@/lib/analytics";
 
 import EndCard, { EndCardBadge } from "./EndCard";
 
 export default function DeckErrorCard({ busy = false, onRetry }: { busy?: boolean; onRetry: () => void }) {
+  useEffect(() => track("deck_error_shown"), []);
+
   return (
     <EndCard
       role="alert"
@@ -15,7 +22,12 @@ export default function DeckErrorCard({ busy = false, onRetry }: { busy?: boolea
       headline="Couldn't load stories"
       body="Check your connection and try again."
     >
-      <BusyButton type="button" busy={busy} onClick={onRetry} className={buttonClass({ fullWidth: true })}>
+      <BusyButton type="button" busy={busy}
+        onClick={() => {
+          track("deck_retry_clicked");
+          onRetry();
+        }}
+        className={buttonClass({ fullWidth: true })}>
         Try again
       </BusyButton>
     </EndCard>
