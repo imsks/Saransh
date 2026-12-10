@@ -233,15 +233,18 @@ export default function SwipeDeck({
               {story ? <StoryCard story={story} /> : (
                 <>
                   {endCard}
+                  {/* Positioned by a wrapper: the button's own `relative` would beat `absolute`. */}
                   {index > 0 && !showNav && (
-                    <button
-                      type="button"
-                      onClick={() => go(-1)}
-                      aria-label="Previous story"
-                      className={cx(circleButtonClass("back"), "absolute left-4 top-4 size-11")}
-                    >
-                      <Chevron direction="back" />
-                    </button>
+                    <div className="absolute left-4 top-4">
+                      <button
+                        type="button"
+                        onClick={() => go(-1)}
+                        aria-label="Previous story"
+                        className={cx(circleButtonClass("back"), "size-11!")}
+                      >
+                        <Chevron direction="back" />
+                      </button>
+                    </div>
                   )}
                 </>
               )}
