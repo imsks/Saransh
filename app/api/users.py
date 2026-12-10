@@ -1,9 +1,8 @@
-"""The signed-in User: sync at Google sign-in, read, and answer onboarding.
+"""The signed-in User: sync at Google sign-in and read.
 
 Everything lives on the shared `users` row; Saransh has no table of its own.
 """
 
-from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,7 +13,6 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user, require_internal_key
 from app.db.database import get_db
 from app.db.models import User
-from app.onboarding import OnboardingAnswers, missing_fields
 
 router = APIRouter(tags=["Users"])
 
@@ -37,28 +35,13 @@ class MeOut(BaseModel):
     topics: List[str]
     coming_soon_interests: List[str]
     onboarded_from: str
-    # What onboarding still has to ask, in form order: "name", "state", "topics".
-    missing_fields: List[str]
-    onboarded: bool
 
 
 class SyncOut(MeOut):
     created: bool
 
 
-class OnboardingIn(BaseModel):
-    name: Optional[str] = None
-    state: Optional[str] = None
-    topics: List[str] = []
-    coming_soon_interests: List[str] = []
-
-
-def _missing(user: User) -> List[str]:
-    return missing_fields(user.name, user.state, user.saransh_onboarded_at is not None)
-
-
 def _me(user: User) -> MeOut:
-    missing = _missing(user)
     return MeOut(
         id=user.id,
         email=user.email,
@@ -68,8 +51,6 @@ def _me(user: User) -> MeOut:
         topics=user.saransh_topics or [],
         coming_soon_interests=user.saransh_interests or [],
         onboarded_from=user.onboarded_from,
-        missing_fields=missing,
-        onboarded=not missing,
     )
 
 
@@ -112,30 +93,4 @@ def sync_user(payload: SyncIn, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=MeOut)
 def read_me(user: User = Depends(get_current_user)):
-    return _me(user)
-
-
-@router.put("/me/onboarding", response_model=MeOut)
-def submit_onboarding(
-    payload: OnboardingIn,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """Fill only what the row is missing; values already on it are never replaced."""
-    # Hold the row lock through the commit so concurrent submissions serialise.
-    db.refresh(user, with_for_update=True)
-    missing = _missing(user)
-    try:
-        answers = OnboardingAnswers.validate(payload.model_dump(), asked=missing)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if answers.name is not None:
-        user.name = answers.name
-    if answers.state is not None:
-        user.state = answers.state
-    if user.saransh_onboarded_at is None:
-        user.saransh_topics = list(answers.topics)
-        user.saransh_interests = list(answers.coming_soon_interests)
-        user.saransh_onboarded_at = datetime.now(timezone.utc).replace(tzinfo=None)
-    db.commit()
     return _me(user)
