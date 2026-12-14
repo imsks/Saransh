@@ -64,6 +64,11 @@ describe("globals.css tokens", () => {
     );
   });
 
+  it("puts the deck on a black backdrop in both themes", () => {
+    expect(light.get("--backdrop")).toBe("#000000");
+    expect(dark.get("--backdrop")).toBe("#000000");
+  });
+
   it("gives skeletons their own colours in both themes", () => {
     expect(light.get("--skeleton")).toBe("#e2e0d8");
     expect(light.get("--skeleton-shine")).toBe("#f3f2ee");
