@@ -44,11 +44,25 @@ automatically and session replay is off. The sign-in funnel is `$pageview /` →
 `sign_in_clicked` → `signed_in` → `onboarding_completed` → `$pageview /read`.
 On sign-in the anonymous ID is merged into the User's id, so one person is one ID.
 Guests also send `guest_card_viewed` and `guest_end_shown`, once per card and
-end page; sharing sends `share_clicked` and `shared_link_opened`. Reader cards
+end page; sharing sends `share_clicked` and `shared_link_opened`; installing
+sends `install_clicked` (with its location) and `app_installed`. Reader cards
 fire no events: `read_events` records them. [Round-1 metrics](../docs/round-1-metrics.md)
 has the saved SQL and funnels for each success measure.
 Never send names, emails or other personal data, and never use events to
 personalize stories.
+
+## Installable app (PWA)
+
+[manifest.ts](src/app/manifest.ts) makes the site installable; the installed app
+opens on `/read`. Its icons live in [public/icons](public/icons). The service
+worker, [public/sw.js](public/sw.js), registers in production builds only and
+caches nothing: it shows an offline page when a navigation cannot reach the network.
+
+[pwa.ts](src/lib/pwa.ts) holds back the browser's own install banner, so
+`InstallAppButton` asks instead: on the landing page's Start reading card, the
+Guest's end card and the reader's "That's all for today" card. On iPhone and
+iPad, which have no install prompt, it explains Share → Add to Home Screen. It
+renders nothing once Saransh runs as the installed app.
 
 ## UI
 

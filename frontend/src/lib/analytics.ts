@@ -16,7 +16,9 @@ type AnalyticsEvent =
   | "offline_shown"
   | "offline_retry_clicked"
   | "signed_out"
-  | "session_expired";
+  | "session_expired"
+  | "install_clicked"
+  | "app_installed";
 
 // Imported on demand so the ~100 kB SDK stays out of every page's first load.
 const loadPosthog = () => import("posthog-js").then((module) => module.default);

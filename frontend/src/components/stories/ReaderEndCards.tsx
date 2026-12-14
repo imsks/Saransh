@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import InstallAppButton from "@/components/pwa/InstallAppButton";
 import { DAILY_CARDS, EDITION_SIZES, type ReaderDeckState } from "@/lib/deck";
 
 import EndCard, { EndCardBadge } from "./EndCard";
@@ -127,6 +128,7 @@ export function readerEndCard(deck: ReaderDeckState, onReopen: () => void) {
             {deck.opensAt && <Countdown until={deck.opensAt} onDone={onReopen} />}
           </Box>
           <Today readToday={deck.readToday} />
+          <InstallAppButton location="day_done" />
         </EndCard>
       );
     default:

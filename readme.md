@@ -17,6 +17,8 @@ stories and a privacy page.
   they count toward the reader's day. A signed-in reader gets Editions from the
   Feed Mix, and each card shown is recorded so it never comes back. `/stories`
   redirects there.
+- The site installs as an app (PWA); the landing page and the end of the day's
+  stories offer the install.
 - Docker runs the API, frontend and PostgreSQL locally. Deployment uses Cloud Run and Vercel.
 
 The review pipeline is not built.
