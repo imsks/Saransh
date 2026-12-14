@@ -3,6 +3,7 @@
 import { useCallback, useRef } from "react";
 
 import SignInButton from "@/components/auth/SignInButton";
+import InstallAppButton from "@/components/pwa/InstallAppButton";
 import AppMark from "@/components/splash/AppMark";
 import { buttonClass } from "@/components/ui";
 import { GUEST_DECK_SIZE, type Story } from "@/constants/stories";
@@ -50,6 +51,7 @@ export default function GuestDeck({ stories, shownCount }: { stories: Story[]; s
           body="Sign in and never miss latest news"
         >
           <SignInButton location="guest_end" className={`${buttonClass({ fullWidth: true })} mt-1.5`} />
+          <InstallAppButton location="guest_end" />
           <p className="text-[12.5px] text-muted">
             {reason === "limit" ? "That's today's 6 guest stories." : "That's all the news for now."}
           </p>

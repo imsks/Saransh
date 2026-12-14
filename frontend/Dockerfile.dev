@@ -11,6 +11,7 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 COPY next.config.mjs postcss.config.mjs tsconfig.json jest.config.js .eslintrc.json ./
 COPY src ./src
+COPY public ./public
 
 EXPOSE 3001
 
