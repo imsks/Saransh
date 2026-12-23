@@ -52,6 +52,7 @@ services:
       - "${FRONTEND_PORT:-3001}:3001"
     volumes:
       - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
       - ./frontend/next.config.mjs:/app/next.config.mjs
       - ./frontend/postcss.config.mjs:/app/postcss.config.mjs
       - ./frontend/tsconfig.json:/app/tsconfig.json

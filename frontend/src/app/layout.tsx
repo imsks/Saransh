@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 
+import PwaSetup from "@/components/pwa/PwaSetup";
 import JsonLd from "@/components/seo/JsonLd";
 import Splash from "@/components/splash/Splash";
 import { AnalyticsProvider, AuthProvider, ThemeProvider } from "@/components/providers";
+import { APP_THEME, pwaInitScript } from "@/lib/pwa";
 import { EXTERNAL } from "@/lib/routes";
 import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo/json-ld";
 import {
@@ -42,6 +44,11 @@ export const metadata: Metadata = {
   },
   description: defaultDescription,
   applicationName: SITE_NAME,
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: "default",
+  },
   authors: [{ name: "Saransh contributors", url: EXTERNAL.repo }],
   creator: SITE_NAME,
   publisher: SITE_NAME,
@@ -63,6 +70,10 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: APP_THEME,
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -76,6 +87,7 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: pwaInitScript }} />
       </head>
       <body className="antialiased">
         <JsonLd data={[buildWebSiteJsonLd(), buildOrganizationJsonLd()]} />
@@ -83,6 +95,7 @@ export default function RootLayout({
           <AuthProvider>
             <ThemeProvider>
               <Splash />
+              <PwaSetup />
               {children}
             </ThemeProvider>
           </AuthProvider>
