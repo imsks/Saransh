@@ -1,7 +1,5 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 
-export type OnboardingField = "name" | "state" | "topics";
-
 export interface Me {
   id: string;
   email: string;
@@ -11,8 +9,6 @@ export interface Me {
   topics: string[];
   coming_soon_interests: string[];
   onboarded_from: "rajniti" | "saransh" | string;
-  missing_fields: OnboardingField[];
-  onboarded: boolean;
 }
 
 export class BackendError extends Error {

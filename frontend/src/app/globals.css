@@ -52,6 +52,8 @@
   --scrim: rgba(15, 20, 25, 0.58);
   --on-scrim: #ffffff;
   --card-shadow: 0 10px 28px rgba(15, 20, 25, 0.1);
+  /* Around the deck on a wider screen, in both themes, so the card holds the eye. */
+  --backdrop: #000000;
 
   --topic-politics: #0b7f8a;
   --topic-politics-bg: #cbeef1;
@@ -125,6 +127,7 @@
   --scrim: rgba(0, 0, 0, 0.6);
   --on-scrim: #ffffff;
   --card-shadow: none;
+  --backdrop: #000000;
 
   --topic-politics: #86d6dc;
   --topic-civic: #9db8f7;
@@ -201,12 +204,6 @@ body {
   h4 {
     font-family: var(--font-fraunces), Georgia, serif;
     font-optical-sizing: auto;
-  }
-
-  /* Tailwind v4's preflight leaves buttons on the default arrow; anything tappable points. */
-  button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]) {
-    cursor: pointer;
   }
 }
 
@@ -407,6 +404,7 @@ body {
   --color-on-red: var(--on-red);
   --color-scrim: var(--scrim);
   --color-on-scrim: var(--on-scrim);
+  --color-backdrop: var(--backdrop);
   --color-topic-politics: var(--topic-politics);
   --color-topic-politics-bg: var(--topic-politics-bg);
   --color-topic-civic: var(--topic-civic);

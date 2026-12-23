@@ -31,7 +31,6 @@ def test_api_router_exposes_only_current_routes():
         "/feed/guest",
         "/users/sync",
         "/me",
-        "/me/onboarding",
         "/me/deck",
         "/me/read",
     }

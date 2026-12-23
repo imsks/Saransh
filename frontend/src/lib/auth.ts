@@ -21,7 +21,7 @@ export const authOptions: NextAuthOptions = {
   ],
   pages: { signIn: "/", error: "/" },
   callbacks: {
-    async jwt({ token, profile, trigger }) {
+    async jwt({ token, profile }) {
       if (profile?.sub) {
         const me = await backend<Me & { created: boolean }>("/users/sync", {
           method: "POST",
@@ -36,18 +36,12 @@ export const authOptions: NextAuthOptions = {
         return {
           ...token,
           userId: me.id,
-          onboarded: me.onboarded,
           isNewUser: me.created,
           signedInAt: Date.now(),
           expired: undefined,
         };
       }
       if (token.userId && isExpired(token.signedInAt)) return { expired: true };
-      // Never trust a client-sent value: re-read the User after onboarding.
-      if (trigger === "update" && token.userId) {
-        const me = await backend<Me>("/me", { userId: token.userId });
-        return { ...token, onboarded: me.onboarded };
-      }
       return token;
     },
     session({ session, token }) {
@@ -57,7 +51,6 @@ export const authOptions: NextAuthOptions = {
         user: {
           ...session.user,
           id: token.userId ?? "",
-          onboarded: token.onboarded ?? false,
           isNewUser: token.isNewUser ?? false,
         },
       };

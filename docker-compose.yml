@@ -62,6 +62,9 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: http://saransh-api:8001/api/v1
       WATCHPACK_POLLING: "true"
+      # Node's 250 ms per address is too short for PostHog Cloud US from far away,
+      # so the /ingest proxy drops events with ETIMEDOUT.
+      NODE_OPTIONS: --network-family-autoselection-attempt-timeout=1500
     env_file:
       - path: frontend/.env
         required: false

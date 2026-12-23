@@ -52,6 +52,7 @@ def test_compose_frontend_uses_single_backend_url():
     assert environment == {
         "NEXT_PUBLIC_API_URL": "http://saransh-api:8001/api/v1",
         "WATCHPACK_POLLING": "true",
+        "NODE_OPTIONS": "--network-family-autoselection-attempt-timeout=1500",
     }
 
 

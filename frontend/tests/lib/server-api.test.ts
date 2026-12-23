@@ -37,7 +37,7 @@ describe("backend", () => {
       json: async () => ({ detail: "state is required" }),
     } as Response);
 
-    const error = await backend("/me/onboarding").catch((e: unknown) => e);
+    const error = await backend("/me").catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(BackendError);
     expect(error).toMatchObject({ status: 422, detail: "state is required" });

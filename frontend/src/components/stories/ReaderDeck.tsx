@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 
 import type { Story } from "@/constants/stories";
+import { track } from "@/lib/analytics";
 import { DECK_API, MAX_READ_BATCH, toDeck, type ApiDeck, type ReaderDeckState } from "@/lib/deck";
 
 import DeckTitle from "./DeckTitle";
@@ -40,6 +41,8 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
   const unsent = useRef(new Set<string>());
   const sending = useRef(Promise.resolve());
   const loading = useRef(false);
+  /** End cards already counted, since Back and forward shows one again. */
+  const ends = useRef(new Set<string>());
 
   /** One call at a time; whatever failed goes again with the next. */
   const send = useCallback(() => {
@@ -67,10 +70,29 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
       if (!story.id || seen.current.has(story.id)) return;
       seen.current.add(story.id);
       unsent.current.add(story.id);
+      track("reader_card_viewed", {
+        story_id: story.id,
+        edition: deck.edition,
+        position: deck.position + deck.stories.indexOf(story),
+        tier: story.tier,
+        topic: story.topic,
+      });
       void send();
     },
-    [send],
+    [send, deck],
   );
+
+  const onEndShown = useCallback(() => {
+    // The error card counts itself.
+    const key = `${opening}:${deck.edition}:${deck.status}`;
+    if (failed || deck.status === "reading" || ends.current.has(key)) return;
+    ends.current.add(key);
+    track("reader_end_shown", {
+      state: deck.status,
+      edition: deck.edition,
+      read_today: deck.readToday,
+    });
+  }, [opening, deck, failed]);
 
   const loadMore = async () => {
     if (loading.current) return;
@@ -122,6 +144,7 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
       endCard={failed ? <DeckErrorCard busy={retrying} onRetry={retry} /> : readerEndCard(deck, reopen)}
       endNav={failed ? "disabled" : "hidden"}
       onStoryShown={onStoryShown}
+      onEndShown={onEndShown}
       onPastEnd={deck.status === "reading" && !failed ? loadMore : undefined}
     />
   );

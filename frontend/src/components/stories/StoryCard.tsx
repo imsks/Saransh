@@ -1,7 +1,8 @@
-import { ExternalLink, Icon, cardClass, cx, focusRingClass, pressTransitionClass } from "@/components/ui";
+import { Icon, cardClass, cx, focusRingClass, pressTransitionClass } from "@/components/ui";
 import type { Story, Topic } from "@/constants/stories";
 
 import ShareButton from "./ShareButton";
+import SourceLink from "./SourceLink";
 import StoryImage from "./StoryImage";
 import TimeAgo from "./TimeAgo";
 
@@ -38,7 +39,8 @@ function SourceLine({ story }: { story: Story }) {
   }
 
   return (
-    <ExternalLink
+    <SourceLink
+      story={story}
       href={story.sourceUrl}
       aria-label={`${story.source}, opens the original in a new tab`}
       className={cx(
@@ -48,7 +50,7 @@ function SourceLine({ story }: { story: Story }) {
       )}
     >
       {content}
-    </ExternalLink>
+    </SourceLink>
   );
 }
 

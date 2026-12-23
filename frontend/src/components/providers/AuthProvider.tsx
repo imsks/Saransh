@@ -3,7 +3,7 @@
 import { SessionProvider, signOut, useSession } from "next-auth/react";
 import { useEffect, type ReactNode } from "react";
 
-import { forgetUser, identify } from "@/lib/analytics";
+import { forgetUser, identify, track } from "@/lib/analytics";
 
 function IdentifyUser() {
   const { data } = useSession();
@@ -18,6 +18,7 @@ function IdentifyUser() {
   // The 90-day limit has passed: clear the cookie and the analytics identity.
   useEffect(() => {
     if (!expired) return;
+    track("session_expired");
     forgetUser();
     void signOut({ redirect: false });
   }, [expired]);
