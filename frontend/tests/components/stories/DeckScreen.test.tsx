@@ -23,6 +23,19 @@ describe("DeckScreen", () => {
     expect(screen.getByRole("main").textContent).toBe("Card");
   });
 
+  it("shows the app mark before the wordmark, hidden from screen readers", () => {
+    renderScreen();
+    const link = screen.getByRole("link", { name: "Saransh" });
+    const mark = screen.getByTestId("app-mark");
+
+    expect(link.contains(mark)).toBe(true);
+    expect(link.firstElementChild).toBe(mark);
+    expect(mark.getAttribute("aria-hidden")).toBe("true");
+    expect(mark.className).toContain("size-7");
+    expect(link.className).toContain("gap-2");
+    expect(link.textContent).toBe("Saransh");
+  });
+
   it("puts the deck on a black backdrop, centred on a bigger screen", () => {
     const { backdrop } = renderScreen();
     expect(backdrop.className).toContain("min-h-dvh");

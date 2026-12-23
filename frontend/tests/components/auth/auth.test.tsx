@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "@jest/globals";
 import { signIn, signOut, useSession } from "next-auth/react";
 
@@ -43,6 +43,66 @@ describe("SignInButton", () => {
     expect(button.querySelector("[data-spinner]")).not.toBeNull();
     expect(signIn).toHaveBeenCalledTimes(1);
     expect(track).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SignInButton coming back from Google", () => {
+  const tap = () => {
+    const button = screen.getByRole("button", { name: "Continue with Google" });
+    fireEvent.click(button);
+    return button;
+  };
+
+  it("shows the label again when the page is restored from the back/forward cache", () => {
+    render(<SignInButton location="guest_end" className="btn" />);
+    const button = tap();
+    expect(button.getAttribute("aria-busy")).toBe("true");
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+
+    expect(button.getAttribute("aria-busy")).toBe("false");
+    expect(button.querySelector("[data-spinner]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBe(button);
+  });
+
+  it("keeps the spinner on an ordinary page show", () => {
+    render(<SignInButton location="guest_end" className="btn" />);
+    const button = tap();
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
+    });
+
+    expect(button.getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("shows the label again when the page becomes visible after Google's page is closed", () => {
+    render(<SignInButton location="deck_header" className="btn" label="Sign in" />);
+    const button = screen.getByRole("button", { name: "Sign in" });
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    expect(button.getAttribute("aria-busy")).toBe("false");
+  });
+
+  it("signs in once for a double tap, and again after coming back", () => {
+    render(<SignInButton location="navbar" className="btn" />);
+    const button = tap();
+    fireEvent.click(button);
+    expect(signIn).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    fireEvent.click(button);
+
+    expect(signIn).toHaveBeenCalledTimes(2);
   });
 });
 
