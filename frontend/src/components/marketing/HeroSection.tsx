@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import SignInButton from "@/components/auth/SignInButton";
 import HeroContent from "@/components/marketing/HeroContent";
+import InstallAppButton from "@/components/pwa/InstallAppButton";
 import { Container, buttonClass, cardClass, cx, eyebrowClass } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 
@@ -20,6 +21,7 @@ export default function Hero() {
             >
               Read today&apos;s stories
             </Link>
+            <InstallAppButton location="hero" />
           </div>
           <p className="font-mono text-[9.5px] leading-[1.65] tracking-[0.05em] text-muted">
             Signing in uses your Google name, email and photo.{" "}
