@@ -185,7 +185,7 @@ describe("ReadPage", () => {
     await renderPage();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByText("6 / 6")).toBeTruthy();
-    expect(screen.getByText("That's today's 6 guest stories.")).toBeTruthy();
+    expect(screen.getByText("You've read today's 6 free stories.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Previous story" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     expect(signIn).toHaveBeenCalledWith("google", { callbackUrl: "/read" });

@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import AppMark from "@/components/splash/AppMark";
 import { DAILY_CARDS, EDITION_SIZES, type ReaderDeckState } from "@/lib/deck";
 
-import EndCard, { EndCardBadge } from "./EndCard";
+import EndCard, { EndCardBadge, endCardFooterClass } from "./EndCard";
 
 /** While the server still says "wait" (clocks differ), ask again this often. */
 const RETRY_MS = 15_000;
 
 const checkIcon = (
-  <EndCardBadge>
+  <EndCardBadge tone="success">
     <path d="M20 6 9 17l-5-5" />
   </EndCardBadge>
 );
@@ -84,7 +85,7 @@ function Today({ readToday }: { readToday: number }) {
   return (
     <div className="w-full">
       <EditionBars readToday={readToday} />
-      <p className="mt-2.5 text-[12.5px] font-semibold text-muted">
+      <p className={`mt-2.5 text-[12.5px] font-semibold text-muted ${endCardFooterClass}`}>
         Today: {readToday} of {DAILY_CARDS} stories
       </p>
     </div>
@@ -101,7 +102,7 @@ export function readerEndCard(deck: ReaderDeckState, onReopen: () => void) {
       return (
         <EndCard
           serif
-          icon={checkIcon}
+          icon={<AppMark small />}
           headline="You're all caught up"
           body="No more stories right now. New ones arrive through the day."
         >

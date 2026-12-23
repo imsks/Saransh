@@ -54,7 +54,7 @@ describe("GuestDeck", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next story" }));
     expect(shown()).toEqual([1, 2, 3, 4, 5, 6].map(id));
     fireEvent.click(screen.getByRole("button", { name: "Next story" }));
-    expect(screen.getByText("That's today's 6 guest stories.")).toBeTruthy();
+    expect(screen.getByText("You've read today's 6 free stories.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Next story" })).toBeNull();
     expect(track).toHaveBeenCalledWith("guest_end_shown", { cards_seen: 6, reason: "limit" });
     fireEvent.click(screen.getByRole("button", { name: "Previous story" }));

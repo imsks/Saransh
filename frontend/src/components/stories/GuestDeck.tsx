@@ -10,7 +10,7 @@ import { track } from "@/lib/analytics";
 import { recordGuestStory } from "@/lib/guest";
 
 import DeckTitle from "./DeckTitle";
-import EndCard from "./EndCard";
+import EndCard, { endCardFooterClass } from "./EndCard";
 import SwipeDeck from "./SwipeDeck";
 
 export default function GuestDeck({ stories, shownCount }: { stories: Story[]; shownCount: number }) {
@@ -50,8 +50,10 @@ export default function GuestDeck({ stories, shownCount }: { stories: Story[]; s
           body="Sign in and never miss latest news"
         >
           <SignInButton location="guest_end" className={`${buttonClass({ fullWidth: true })} mt-1.5`} />
-          <p className="text-[12.5px] text-muted">
-            {reason === "limit" ? "That's today's 6 guest stories." : "That's all the news for now."}
+          <p className={`text-[12.5px] text-muted ${endCardFooterClass}`}>
+            {reason === "limit"
+              ? `You've read today's ${GUEST_DECK_SIZE} free stories.`
+              : "That's all the news for now."}
           </p>
         </EndCard>
       }
