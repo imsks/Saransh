@@ -293,6 +293,32 @@ describe("ReaderDeck", () => {
       expect(screen.getByText("3:59:57")).toBeTruthy();
     });
 
+    it("lays the end-card skeleton over the card, after 300ms, while a finished countdown asks what is next", async () => {
+      let answer: (value: Response) => void = () => undefined;
+      fetchMock.mockImplementation(async (url) => {
+        if (String(url) === "/api/me/read") return { ok: true } as Response;
+        return new Promise<Response>((resolve) => {
+          answer = resolve;
+        });
+      });
+      render(<ReaderDeck initial={toDeck(editionDone({ next_opens_at: later(1000) }))} />);
+      await tick(0);
+      expect(document.querySelector("[data-end-skeleton]")).toBeNull();
+
+      await tick(1000);
+
+      const skeleton = document.querySelector("[data-end-skeleton]") as HTMLElement;
+      expect((skeleton.parentElement as HTMLElement).className).toContain("reveal-late");
+      // The card keeps running underneath, so its countdown still asks again.
+      expect(screen.getByRole("heading", { name: "You're done for now" })).toBeTruthy();
+
+      await act(async () => {
+        answer({ ok: true, json: async () => deck([16], { edition: 2, position: 1 }) } as Response);
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(document.querySelector("[data-end-skeleton]")).toBeNull();
+    });
+
     it("ends a full Edition on its wait, from which Back works", async () => {
       reloads = [editionDone()];
       render(<ReaderDeck initial={toDeck(deck([15], { position: 15, read_today: 14 }))} />);
