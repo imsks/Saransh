@@ -82,7 +82,7 @@ describe("where the install is offered", () => {
     holdOffer();
     window.matchMedia = ((query: string) => ({ matches: query.includes("reduce") })) as typeof window.matchMedia;
     render(<GuestDeck stories={[]} shownCount={6} />);
-    expect(screen.getByText("That's today's 6 guest stories.")).toBeTruthy();
+    expect(screen.getByText("You've read today's 6 free stories.")).toBeTruthy();
     expect(install()).toBeTruthy();
     delete (window as Partial<Window>).matchMedia;
   });

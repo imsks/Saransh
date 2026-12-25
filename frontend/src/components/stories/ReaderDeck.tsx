@@ -8,6 +8,7 @@ import { DECK_API, MAX_READ_BATCH, toDeck, type ApiDeck, type ReaderDeckState } 
 
 import DeckTitle from "./DeckTitle";
 import DeckErrorCard from "./DeckErrorCard";
+import EndCardSkeleton from "./EndCardSkeleton";
 import { readerEndCard } from "./ReaderEndCards";
 import SwipeDeck from "./SwipeDeck";
 
@@ -37,6 +38,8 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
   /** The last reload failed: the error card stands in for the next story. */
   const [failed, setFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  /** A finished countdown is asking the server what comes next. */
+  const [reopening, setReopening] = useState(false);
   const seen = useRef(new Set<string>());
   const unsent = useRef(new Set<string>());
   const sending = useRef(Promise.resolve());
@@ -121,6 +124,7 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
   /** When a countdown ends; a server still saying "wait" leaves the deck as it is. */
   const { status, edition, opensAt } = deck;
   const reopen = useCallback(async () => {
+    setReopening(true);
     try {
       const response = await fetch(DECK_API.deck, { cache: "no-store" });
       if (!response.ok) return;
@@ -130,8 +134,16 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
       setDeck(next);
     } catch {
       // Offline: the countdown asks again.
+    } finally {
+      setReopening(false);
     }
   }, [status, edition, opensAt]);
+
+  const endCard = failed ? (
+    <DeckErrorCard busy={retrying} onRetry={retry} />
+  ) : (
+    readerEndCard(deck, reopen)
+  );
 
   return (
     <SwipeDeck
@@ -141,7 +153,17 @@ export default function ReaderDeck({ initial }: { initial: ReaderDeckState }) {
       title={<DeckTitle />}
       total={deck.editionSize}
       initialCount={deck.position - 1}
-      endCard={failed ? <DeckErrorCard busy={retrying} onRetry={retry} /> : readerEndCard(deck, reopen)}
+      endCard={
+        // The skeleton lies over the card, which keeps its countdown running.
+        reopening && endCard ? (
+          <div className="relative h-full">
+            {endCard}
+            <EndCardSkeleton overlay />
+          </div>
+        ) : (
+          endCard
+        )
+      }
       endNav={failed ? "disabled" : "hidden"}
       onStoryShown={onStoryShown}
       onEndShown={onEndShown}
